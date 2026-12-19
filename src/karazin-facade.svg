@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 360" fill="none" stroke="#e8b956" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+  <title>Головний корпус Каразінського університету</title>
+  <defs>
+    <path id="bay" d="M0 0v11m9-11v11m9-11v11" />
+    <g id="floor">
+      <use href="#bay"/><use href="#bay" x="38"/><use href="#bay" x="76"/>
+      <use href="#bay" x="114"/><use href="#bay" x="152"/><use href="#bay" x="190"/>
+    </g>
+    <g id="shaft">
+      <path d="M0 0h9v41H0zM-2 0h13M-2 42h13"/>
+    </g>
+    <path id="upper" d="M404 0v11m29-11v11m8-11v11m13-11v11m9-11v11m9-11v11m13-11v11m8-11v11"/>
+    <g id="wing">
+      <!-- Recessed upper block and stepped corner -->
+      <path d="M505 119H425V98h-6v-6h-69v6h-10v6h-5v51M335 104h90m-90 21h170m-165-21v50m10-50v50m69-50v166m6-152v151"/>
+      <path d="M362 110v8m17-8v8m17-8v8m-34 15v12m17-12v12m17-12v12" opacity=".78"/>
+      <g opacity=".59">
+        <use href="#upper" y="133"/><use href="#upper" y="153"/>
+        <use href="#upper" y="173"/><use href="#upper" y="193"/>
+        <use href="#upper" y="213"/><use href="#upper" y="233"/>
+        <use href="#upper" y="253"/>
+      </g>
+      <!-- Long front wing, parapet and projecting stone ribs -->
+      <path d="M10 332V163l-4-6h193v-9h63v9h132v175M10 164h384m-195-7h63M10 185h384m-384 4h384M16 165v165m82-165v165m42-165v165m246-165v165M10 310h384"/>
+      <path opacity=".65" d="M25 168v16m14-16v16m14-16v16m14-16v16m14-16v16M110 166v18m13-18v18M25 194v108m14-108v108m14-108v108m14-108v108m14-108v108M110 194v108m13-108v108"/>
+      <path stroke-width="1.6" d="M174 165v144m38-144v144m38-144v144m38-144v144m38-144v144m38-144v144"/>
+      <g opacity=".66">
+        <use href="#floor" x="146" y="170"/><use href="#floor" x="146" y="196"/>
+        <use href="#floor" x="146" y="219"/><use href="#floor" x="146" y="242"/>
+        <use href="#floor" x="146" y="265"/><use href="#floor" x="146" y="288"/>
+      </g>
+      <path d="M394 276h81m-81 12h81m-81 43h81m-45-43v43m20-43v43"/>
+    </g>
+  </defs>
+  <use href="#wing"/><use href="#wing" transform="translate(1080 0) scale(-1 1)"/>
+  <!-- Central tower, mast, glazed vertical spine and portico -->
+  <path d="M505 267V35h70v232M503 35h74m-72 7h70m-70 20h70m-66-27v-6h62v6M533 29V6m6 23V14m-30 14V18m62 10V18M513 63v203m54-203v203"/>
+  <path d="M530 64v195h20V64m-14 0v195m8-195v195M530 89h20m-20 20h20m-20 20h20m-20 20h20m-20 20h20m-20 20h20m-20 20h20m-20 20h20m-20 20h20" opacity=".77"/>
+  <path d="M475 267h130v15H475zm0 5h130m-126 52h122M468 330h144m-152 6h160m-616-4h456m160 0h456M0 342h1080"/>
+  <use href="#shaft" x="478" y="282"/><use href="#shaft" x="501" y="282"/>
+  <use href="#shaft" x="524" y="282"/><use href="#shaft" x="547" y="282"/>
+  <use href="#shaft" x="570" y="282"/><use href="#shaft" x="593" y="282"/>
+</svg>

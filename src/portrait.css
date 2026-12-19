@@ -1,0 +1,111 @@
+@media screen {
+ /* Portrait layers */
+ body[data-scheme=jinx][data-jinx-art=alpha] .account-hero .identity-banner:not(.dressed){background:white}
+ body[data-scheme=jinx][data-jinx-art=alpha] .account-hero .identity-banner:not(.dressed):before{mask-image:none;background-size:cover}
+ body[data-scheme=jinx][data-jinx-art=alpha] main .hero.scenery:after{
+   inset:0 0 0 auto;width:48%;background-size:contain;background-position:center;
+   mask-image:linear-gradient(transparent,#000 5%,#000 93%,transparent)
+ }
+ html:not([data-edition]) body[data-scheme=jinx][data-jinx-art=alpha]:has(main .hero.scenery){
+   background:linear-gradient(white 0 calc(clamp(260px,23vw,334px) + 100px),transparent calc(clamp(260px,23vw,334px) + 220px)),var(--grain),linear-gradient(106deg,#e5eaef,#f8f2eb 51%,#f3e0e6)
+ }
+ html[data-edition=banner] body[data-scheme=jinx] main .hero.scenery{
+   overflow:hidden;border-radius:20px;padding-inline:clamp(20px,3vw,44px);
+   background:linear-gradient(105deg,#fff 52%,#f7faff 70%,#fcebf3);
+   box-shadow:0 7px 24px #1c243a0b,inset 0 0 0 1px #172d4921
+ }
+ html[data-edition=banner] body[data-scheme=jinx] main .hero.scenery:after{
+   inset:0 0 0 auto;width:52%;mask-image:linear-gradient(90deg,transparent,#000 24%)
+ }
+ html[data-edition=banner] body[data-scheme=jinx][data-jinx-art=alpha] main .hero.scenery:after{
+   mask-image:none;background-size:auto 110%;background-position:60% 50%
+ }
+}
+@media screen and (max-width:1000px) and (min-width:741px){
+ body[data-scheme=jinx][data-jinx-art=alpha] main .hero.scenery:after{width:43%}
+ html[data-edition=banner] body[data-scheme=jinx][data-jinx-art=alpha] main .hero.scenery:after{background-size:cover;background-position:left center;width:44%}
+}
+@media screen and (max-width:740px){
+ html body[data-scheme=jinx][data-jinx-art=alpha] main .hero.scenery,
+ html[data-edition=banner] body[data-scheme=jinx] main .hero.scenery{padding-block:22px 218px}
+ html body[data-scheme=jinx][data-jinx-art=alpha] main .hero.scenery:after,
+ html[data-edition=banner] body[data-scheme=jinx] main .hero.scenery:after{
+   inset:auto 0 0;width:100%;height:206px;mask-image:linear-gradient(transparent,#000 8%,#000 94%,transparent)
+ }
+ html[data-edition=banner] body[data-scheme=jinx][data-jinx-art=alpha] main .hero.scenery:after{
+   mask-image:linear-gradient(transparent,#000 6%);background-size:contain;background-position:center bottom
+ }
+ html:not([data-edition]) body[data-scheme=jinx][data-jinx-art=alpha]:has(main .hero.scenery){background:linear-gradient(white 490px,#f8f2eb 640px)}
+}
+
+/* Paint behind the portrait, clear of the greeting and controls. */
+@media screen{
+ html[data-edition=banner] body[data-scheme=jinx] main .hero.scenery{
+   --spray:.29;
+   background:var(--grain),radial-gradient(ellipse 36% 135% at 71% 5%,#b8ebfa94,transparent),
+     radial-gradient(ellipse 30% 100% at 94% 95%,#ffc1dc87,transparent),linear-gradient(105deg,#fff 34%,#fdf7fc);
+ }
+ html[data-edition=banner] body[data-scheme=jinx] main .hero.scenery:before{
+   display:block;content:"";position:absolute;inset:0 0 0 36%;z-index:-1;
+   background:url("jinx-wall.svg") center/100% 100% no-repeat;
+   opacity:calc(var(--art-factor,1) * var(--spray));pointer-events:none;
+   mask-image:linear-gradient(90deg,transparent,#000 19%);transform:none;
+ }
+ body.dark[data-scheme=jinx]{
+   color-scheme:dark;--bg:#10121f;--paper:#1a2031;--line:#354058;--ink:#f1f4ff;--sub:#b4bfd5;
+   --red:#ff90a9;--green:#74e0c3;--spark:#ff84b7;--campus:#151e30;
+   --sheet:linear-gradient(118deg,#1c2336,#181d2d);--finish:linear-gradient(120deg,#adc5ff09,transparent);
+   --canvas-edge:#38415a;--canvas-lift:0 5px 18px #05091233;
+   background:radial-gradient(ellipse at 0 44%,#16476742,transparent 45%),radial-gradient(ellipse at 100% 78%,#76235b38,transparent 45%),var(--bg);
+   background-attachment:fixed;color:var(--ink)
+ }
+ body.dark[data-scheme=jinx]::before,body.dark[data-scheme=jinx]::after{mix-blend-mode:screen}
+ body.dark[data-scheme=jinx]>header{background:#111522f5;border-color:var(--line)}
+ body.dark[data-scheme=jinx] nav button.active,
+ body.dark[data-scheme=jinx] #widgets .studio .studio-actions :is(.pad,.widget-undo),
+ body.dark[data-scheme=jinx] main :is(.searchbox,.space-search,.work-strip,.view-switch,.lane:not(.drop-on),.access-pane,.hero.scenery .next,.poster-card .icon-cover),
+ body.dark[data-scheme=jinx][data-jinx-art=alpha] .account-hero .identity-banner:not(.dressed){
+   background:var(--paper);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)
+ }
+ body.dark[data-scheme=jinx] #widgets .dash-card:not(.held):not([style*="background"]){background:var(--sheet);border-color:var(--line)}
+ body.dark[data-scheme=jinx] #widgets .dash-card:not(.held):hover{border-color:#6186a7}
+ body.dark[data-scheme=jinx] main .hero.scenery .row{color:var(--sub)}
+ body.dark[data-scheme=jinx] .hero.scenery h1:after{background:var(--spark)}
+ body.dark[data-scheme=jinx] .hero.scenery .launch{background:#92e1f7;color:#101b30}
+ html[data-edition=banner] body.dark[data-scheme=jinx] main .hero.scenery{
+   --spray:.46;
+   background:radial-gradient(ellipse 35% 130% at 69% 2%,#1658819c,transparent),
+     radial-gradient(ellipse 28% 120% at 97% 100%,#942a6680,transparent),linear-gradient(115deg,#171e30 29%,#222538 69%,#291e39);
+   box-shadow:inset 0 0 0 1px #859dda38,0 9px 24px #07081540
+ }
+ html[data-edition=banner] body.dark[data-scheme=jinx] main .hero.scenery:before{mix-blend-mode:screen}
+}
+@media screen and (max-width:740px){
+ html[data-edition=banner] body[data-scheme=jinx] main .hero.scenery:before{inset:auto 0 0;height:210px;mask-image:linear-gradient(transparent,#000 17%)}
+}
+body[data-scheme=jinx] .gold-tones [data-ink-tone][aria-pressed=true]{background:var(--ink);color:var(--paper);border-radius:5px}
+@media screen{
+ body[data-jinx-art=fan]{--framing:42%;--zoom:112%}
+ body[data-jinx-art=classic]{--framing:44%;--zoom:108%}
+ body[data-jinx-art=enemy]{--framing:55%;--zoom:114%}
+ body[data-jinx-art=fractured]{--framing:55%;--zoom:110%}
+ html body[data-scheme=jinx][data-jinx-art]:not([data-jinx-art=alpha]) main .hero.scenery:after{
+   inset:0 0 0 auto;width:50%;mask-image:none;
+   background-size:auto var(--zoom);background-position:var(--framing) 20%
+ }
+ html body[data-scheme=jinx][data-jinx-art]:not([data-jinx-art=alpha]) .account-hero .identity-banner:not(.dressed):before{
+   inset:0 6% 0 auto;width:54%;mask-image:none;
+   background-size:auto var(--zoom);background-position:var(--framing) 20%
+ }
+ body.dark[data-scheme=jinx] .account-hero .identity-banner:not(.dressed){background:var(--sheet)}
+ .print-choice button[data-print] span{background-size:auto 108%;background-position:center 18%;background-color:var(--soft)}
+ .print-choice button[data-print=classic] span{background-position:40% top}
+ .print-choice button[data-print=fan] span{background-position:39% center}
+ body[data-jinx-art] .preset-list [data-preset=jinx] .sample{background-position:right bottom!important;background-size:auto 100%!important}
+}
+@media screen and (max-width:740px){
+ html body[data-scheme=jinx][data-jinx-art]:not([data-jinx-art=alpha]) main .hero.scenery:after{
+  inset:auto 0 0;width:100%;height:206px;margin:auto;background-size:auto 100%;background-position:center bottom;bottom:-2px
+ }
+ html body[data-scheme=jinx][data-jinx-art]:not([data-jinx-art=alpha]) .account-hero .identity-banner:not(.dressed):before{width:75%;right:0}
+}

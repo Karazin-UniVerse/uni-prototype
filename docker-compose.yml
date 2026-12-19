@@ -1,0 +1,19 @@
+# Serves the built prototype on the UniVerse VPS; Caddy from the uni-verse stack proxies prototype.universemvp.tech here.
+# Only the HTML files are mounted, so .git, sources and tests stay private to the server.
+name: uni-prototype
+
+services:
+  prototype:
+    image: nginx:alpine
+    restart: unless-stopped
+    volumes:
+      - ./Jinx-Folio-III.html:/usr/share/nginx/html/index.html:ro
+      - ./Jinx-Folio-III.html:/usr/share/nginx/html/Jinx-Folio-III.html:ro
+      - ./Jinx-Banner.html:/usr/share/nginx/html/Jinx-Banner.html:ro
+      - ./Jinx-Banner-Dark.html:/usr/share/nginx/html/Jinx-Banner-Dark.html:ro
+    networks: [universe]
+
+networks:
+  universe:
+    external: true
+    name: universe_default
