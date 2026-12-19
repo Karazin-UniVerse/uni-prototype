@@ -7,7 +7,7 @@ services:
     image: nginx:alpine
     restart: unless-stopped
     volumes:
-      - ./Jinx-Folio-III.html:/usr/share/nginx/html/index.html:ro
+      - ./Jinx-Banner.html:/usr/share/nginx/html/index.html:ro
       - ./Jinx-Folio-III.html:/usr/share/nginx/html/Jinx-Folio-III.html:ro
       - ./Jinx-Banner.html:/usr/share/nginx/html/Jinx-Banner.html:ro
       - ./Jinx-Banner-Dark.html:/usr/share/nginx/html/Jinx-Banner-Dark.html:ro

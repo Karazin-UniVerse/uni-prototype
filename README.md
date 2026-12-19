@@ -18,7 +18,7 @@ Jinx-Banner-Dark.html — банер із темною темою за замо�
 
 ## Сервер
 
-Прототип доступний на https://prototype.universemvp.tech. На сервері UniVerse репозиторій лежить у `/opt/prototype`, nginx віддає лише три HTML-файли, а `Jinx-Folio-III.html` відкривається як головна сторінка. Маршрут для піддомену задано в `deploy/Caddyfile` репозиторію uni-verse.
+Прототип доступний на https://prototype.universemvp.tech. На сервері UniVerse репозиторій лежить у `/opt/prototype`, nginx віддає лише три HTML-файли, а `Jinx-Banner.html` відкривається як головна сторінка. Маршрут для піддомену задано в `deploy/Caddyfile` репозиторію uni-verse.
 
 Оновлення після нової збірки HTML:
 
