@@ -3489,7 +3489,7 @@ function OpportunityPage({ i }) {
                       checked={!!o.hidden}
                       onChange={() => toggleHiddenOffer(i)}
                     />
-                    Сховати з каталогу
+                    <span>Сховати з каталогу</span>
                   </label>
                 )}
                 <button className="pad" onClick={() => people(i)}>
@@ -3582,7 +3582,7 @@ function OpportunityPage({ i }) {
                       {currentUser.name} · {currentUser.email}
                     </small>
                     <label>
-                      Контактні дані
+                      <span>Контактні дані</span>
                       <input
                         name="contact"
                         value={contact}
@@ -3595,7 +3595,7 @@ function OpportunityPage({ i }) {
                     </label>
                     <small>Telegram (@username), +380... або email (за замовчуванням — корпоративна пошта)</small>
                     <label>
-                      Коротко про себе
+                      <span>Коротко про себе</span>
                       <textarea
                         name="brief"
                         rows={3}
@@ -3609,7 +3609,7 @@ function OpportunityPage({ i }) {
                       />
                     </label>
                     <label>
-                      Мотивація
+                      <span>Мотивація</span>
                       <textarea
                         name="motivation"
                         rows={5}

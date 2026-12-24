@@ -1008,6 +1008,13 @@ function oppUnavailableReason(o) {
   if (o.status === "Відхилено") return "Більше недоступно";
   return "Тимчасово недоступно";
 }
+function isValidEmail(v) {
+  const at = v.indexOf("@");
+  if (at < 1 || at !== v.lastIndexOf("@") || /\s/.test(v)) return false;
+  const domain = v.slice(at + 1);
+  const dot = domain.lastIndexOf(".");
+  return dot > 0 && dot < domain.length - 1;
+}
 function isValidContact(s) {
   const v = (s || "").trim();
   if (!v) return true;
@@ -1015,34 +1022,22 @@ function isValidContact(s) {
     /^@[a-zA-Z0-9_]{3,32}$/.test(v) ||
     /^(https?:\/\/)?t\.me\/[a-zA-Z0-9_]{3,32}\/?$/i.test(v) ||
     /^\+?\d[\d\s\-()]{8,18}$/.test(v) ||
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
+    isValidEmail(v)
   );
 }
 function normalizeApp(raw) {
   if (!raw) return null;
-  if (typeof raw === "string") {
-    return {
-      motivation: raw,
-      brief: "",
-      contact: currentUser.email,
-      email: currentUser.email,
-      name: currentUser.name,
-      sentAt: "2026-12-14",
-      status: "sent",
-      ownerComment: "",
-      withdrawCount: 0,
-    };
-  }
+  const obj = typeof raw === "string" ? { motivation: raw } : raw;
   return {
-    motivation: raw.motivation || "",
-    brief: raw.brief || "",
-    contact: raw.contact || currentUser.email,
-    email: raw.email || currentUser.email,
-    name: raw.name || currentUser.name,
-    sentAt: raw.sentAt || "2026-12-14",
-    status: raw.status || "sent",
-    ownerComment: raw.ownerComment || "",
-    withdrawCount: raw.withdrawCount || 0,
+    motivation: obj.motivation || "",
+    brief: obj.brief || "",
+    contact: obj.contact || currentUser.email,
+    email: obj.email || currentUser.email,
+    name: obj.name || currentUser.name,
+    sentAt: obj.sentAt || "2026-12-14",
+    status: obj.status || "sent",
+    ownerComment: obj.ownerComment || "",
+    withdrawCount: obj.withdrawCount || 0,
   };
 }
 function hasUnreadNotifications() {
@@ -1689,10 +1684,11 @@ function commitBanner(form) {
     existing.contact !== contact ||
     existing.paymentType !== paymentType ||
     (existing.pay || "") !== pay;
+  const byCode = (a, b) => a.localeCompare(b);
   const metaChanged =
     existing.phase !== phase ||
     !!existing.acceptsApplications !== acceptsApplications ||
-    (existing.tags || []).slice().sort().join() !== tags.slice().sort().join();
+    (existing.tags || []).slice().sort(byCode).join() !== tags.slice().sort(byCode).join();
   if (existing.status === "Опубліковано" && contentChanged && !form.dataset.confirmed) {
     form.dataset.confirmed = "1";
     if (errEl)
