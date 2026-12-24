@@ -2819,8 +2819,17 @@ const program = [
   ]
 ];
 function OpportunityPage({ i }) {
-  const o = all()[i], info = program[i] || o.facts, [saved, setSaved] = useState(data.fav.includes(i)), [state, stage] = useState(data.apps[i] ? 2 : 0), [letter, write] = useState(data.letters[i] || ""), [tab, pick] = useState(0);
+  const o = all()[i], own = isOwnOffer(i), canModerate = opp === 4 && o.status === "\u041D\u0430 \u0440\u043E\u0437\u0433\u043B\u044F\u0434\u0456" && (demoOtherMod || !own), unavail = !own && !canModerate ? oppUnavailableReason(o) : "", info = program[i] || o.facts, existingApp = normalizeApp(data.apps[i]), hasActiveApp = !!existingApp && existingApp.status !== "withdrawn", [saved, setSaved] = useState(data.fav.includes(i)), [state, stage] = useState(hasActiveApp ? 2 : 0), draft = typeof data.letters[i] === "object" && data.letters[i] ? data.letters[i] : { motivation: data.letters[i] || "", brief: "", contact: "" }, [letter, write] = useState(draft.motivation || ""), [brief, writeBrief] = useState(draft.brief || ""), [contact, writeContact] = useState(draft.contact || ""), [formError, setFormError] = useState(""), [tab, pick] = useState(0);
+  function saveDraft(next) {
+    data.letters[i] = {
+      motivation: next.motivation ?? letter,
+      brief: next.brief ?? brief,
+      contact: next.contact ?? contact
+    };
+    save();
+  }
   function favorite() {
+    if (own) return;
     data.fav = saved ? data.fav.filter((k) => k !== i) : [...data.fav, i];
     save();
     setSaved(!saved);
@@ -2828,12 +2837,41 @@ function OpportunityPage({ i }) {
   }
   function submit(e) {
     e.preventDefault();
-    if (!letter.trim()) return;
-    data.apps[i] = letter.trim();
+    setFormError("");
+    if (!canAcceptApps(o) || own) return;
+    if ((existingApp?.withdrawCount || 0) >= 3) {
+      setFormError("\u0414\u043E\u0441\u044F\u0433\u043D\u0443\u0442\u043E \u043B\u0456\u043C\u0456\u0442\u0443 \u0432\u0456\u0434\u043A\u043B\u0438\u043A\u0430\u043D\u044C \u0434\u043B\u044F \u0446\u0456\u0454\u0457 \u043C\u043E\u0436\u043B\u0438\u0432\u043E\u0441\u0442\u0456 (3 \u0440\u0430\u0437\u0438).");
+      return;
+    }
+    if (!isValidContact(contact)) {
+      const msg = "\u041D\u0435\u0432\u0456\u0440\u043D\u0438\u0439 \u0444\u043E\u0440\u043C\u0430\u0442 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u043D\u0438\u0445 \u0434\u0430\u043D\u0438\u0445 (\u0432\u0432\u0435\u0434\u0456\u0442\u044C @telegram, +380... \u0430\u0431\u043E email)";
+      setFormError(msg);
+      toast(msg);
+      return;
+    }
+    if (!brief.trim() || !letter.trim()) {
+      const msg = "\u0417\u0430\u043F\u043E\u0432\u043D\u0456\u0442\u044C \u043A\u043E\u0440\u043E\u0442\u043A\u0438\u0439 \u043E\u043F\u0438\u0441 \u043F\u0440\u043E \u0441\u0435\u0431\u0435 \u0442\u0430 \u043C\u043E\u0442\u0438\u0432\u0430\u0446\u0456\u044E.";
+      setFormError(msg);
+      toast(msg);
+      return;
+    }
+    data.apps[i] = {
+      motivation: letter.trim(),
+      brief: brief.trim(),
+      contact: contact.trim() || currentUser.email,
+      email: currentUser.email,
+      name: currentUser.name,
+      sentAt: nowStamp(),
+      status: "sent",
+      ownerComment: "",
+      withdrawCount: existingApp?.withdrawCount || 0
+    };
     delete data.letters[i];
     save();
+    pushNotification("\u0417\u0430\u044F\u0432\u043A\u0443 \u043D\u0430\u0434\u0456\u0441\u043B\u0430\u043D\u043E", o.t, i);
     stage(2);
     burst();
+    toast("\u0417\u0430\u044F\u0432\u043A\u0443 \u043D\u0430\u0434\u0456\u0441\u043B\u0430\u043D\u043E!");
   }
   function apply() {
     stage(1);
@@ -2843,6 +2881,32 @@ function OpportunityPage({ i }) {
       field?.scrollIntoView?.({ block: "center" });
     }, 80);
   }
+  if (unavail) {
+    return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(
+      PageHead,
+      {
+        kind: "opportunity",
+        title: o.t,
+        info: unavail,
+        eyebrow: o.type,
+        i
+      }
+    ), /* @__PURE__ */ React.createElement("div", { className: "details-layout opportunities" }, /* @__PURE__ */ React.createElement("div", { className: "stack" }, /* @__PURE__ */ React.createElement("section", { className: "panel stack" }, /* @__PURE__ */ React.createElement("h2", null, unavail), /* @__PURE__ */ React.createElement("p", null, o.status === "\u0412\u0456\u0434\u0445\u0438\u043B\u0435\u043D\u043E" ? "\u0426\u044F \u043C\u043E\u0436\u043B\u0438\u0432\u0456\u0441\u0442\u044C \u0431\u0456\u043B\u044C\u0448\u0435 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430 \u0434\u043B\u044F \u043F\u0435\u0440\u0435\u0433\u043B\u044F\u0434\u0443." : "\u0426\u044F \u043C\u043E\u0436\u043B\u0438\u0432\u0456\u0441\u0442\u044C \u0442\u0438\u043C\u0447\u0430\u0441\u043E\u0432\u043E \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430 \u0434\u043B\u044F \u043F\u0435\u0440\u0435\u0433\u043B\u044F\u0434\u0443, \u043E\u0441\u043A\u0456\u043B\u044C\u043A\u0438 \u043F\u0435\u0440\u0435\u0431\u0443\u0432\u0430\u0454 \u043D\u0430 \u043F\u0435\u0440\u0435\u0432\u0456\u0440\u0446\u0456 \u0430\u0431\u043E \u0434\u043E\u043E\u043F\u0440\u0430\u0446\u044E\u0432\u0430\u043D\u043D\u0456."), /* @__PURE__ */ React.createElement("button", { className: "pad", onClick: later(() => go(3)) }, "\u041F\u043E\u0432\u0435\u0440\u043D\u0443\u0442\u0438\u0441\u044F \u0434\u043E \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0443"))), /* @__PURE__ */ React.createElement("aside", { className: "stack application" }, /* @__PURE__ */ React.createElement("section", { className: "panel stack" }, saved && /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        className: "pad fav-program",
+        "aria-pressed": saved,
+        onClick: favorite
+      },
+      /* @__PURE__ */ React.createElement(Icon, { k: "save", fill: saved }),
+      "\u041F\u0440\u0438\u0431\u0440\u0430\u0442\u0438 \u0437 \u043E\u0431\u0440\u0430\u043D\u043E\u0433\u043E"
+    )))));
+  }
+  const recruiting = canAcceptApps(o);
+  const canEdit = own && ["\u0427\u0435\u0440\u043D\u0435\u0442\u043A\u0430", "\u041F\u043E\u0442\u0440\u0435\u0431\u0443\u0454 \u043F\u0440\u0430\u0432\u043E\u043A", "\u041E\u043F\u0443\u0431\u043B\u0456\u043A\u043E\u0432\u0430\u043D\u043E"].includes(o.status);
+  const canSubmitReview = own && (o.status === "\u0427\u0435\u0440\u043D\u0435\u0442\u043A\u0430" || o.status === "\u041F\u043E\u0442\u0440\u0435\u0431\u0443\u0454 \u043F\u0440\u0430\u0432\u043E\u043A" && !!o.editedAfterChanges);
+  const canDelete = own && o.status === "\u0427\u0435\u0440\u043D\u0435\u0442\u043A\u0430";
+  const activeApplicantsCount = own ? (o.applicants || []).filter((a) => a.status !== "withdrawn").length : 0;
   return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(
     PageHead,
     {
@@ -2852,7 +2916,7 @@ function OpportunityPage({ i }) {
       eyebrow: o.type,
       i
     }
-  ), /* @__PURE__ */ React.createElement("div", { className: "details-layout opportunities" }, /* @__PURE__ */ React.createElement("div", { className: "stack" }, /* @__PURE__ */ React.createElement("section", { className: "panel stack" }, /* @__PURE__ */ React.createElement("h2", null, "\u041F\u0440\u043E \u043C\u043E\u0436\u043B\u0438\u0432\u0456\u0441\u0442\u044C"), /* @__PURE__ */ React.createElement("div", { className: "ot-tags" }, (o.tags || []).map((id) => /* @__PURE__ */ React.createElement(
+  ), /* @__PURE__ */ React.createElement("div", { className: "details-layout opportunities" }, /* @__PURE__ */ React.createElement("div", { className: "stack" }, /* @__PURE__ */ React.createElement("section", { className: "panel stack" }, /* @__PURE__ */ React.createElement("h2", null, "\u041F\u0440\u043E \u043C\u043E\u0436\u043B\u0438\u0432\u0456\u0441\u0442\u044C"), /* @__PURE__ */ React.createElement("div", { className: "ot-meta" }, o.status && /* @__PURE__ */ React.createElement("span", { className: oppStatusTone(o.status) }, o.status), /* @__PURE__ */ React.createElement("span", null, "\u0424\u0430\u0437\u0430 \xB7 ", phaseLabel(o.phase)), recruiting ? /* @__PURE__ */ React.createElement("span", { className: "ot-status-ok" }, "\u041D\u0430\u0431\u0456\u0440 \u0432\u0456\u0434\u043A\u0440\u0438\u0442\u043E") : /* @__PURE__ */ React.createElement("b", null, "\u041D\u0430\u0431\u0456\u0440 \u0437\u0430\u043A\u0440\u0438\u0442\u043E"), /* @__PURE__ */ React.createElement("em", null, paymentLabel(o))), /* @__PURE__ */ React.createElement("div", { className: "ot-tags" }, (o.tags || []).map((id) => /* @__PURE__ */ React.createElement(
     "button",
     {
       key: id,
@@ -2860,7 +2924,7 @@ function OpportunityPage({ i }) {
       onClick: later(() => browseFacet(id))
     },
     facetLabel(id)
-  ))), o.pay && /* @__PURE__ */ React.createElement("strong", null, "\u0412\u0438\u043D\u0430\u0433\u043E\u0440\u043E\u0434\u0430 \xB7 ", o.pay), /* @__PURE__ */ React.createElement("p", { className: "break" }, o.info), info && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "program-facts" }, ["globe", "clock", "cap"].map((k, j) => /* @__PURE__ */ React.createElement("div", { key: j }, /* @__PURE__ */ React.createElement(Icon, { k }), /* @__PURE__ */ React.createElement("small", null, ["\u041B\u043E\u043A\u0430\u0446\u0456\u044F", "\u0422\u0440\u0438\u0432\u0430\u043B\u0456\u0441\u0442\u044C \u0430\u0431\u043E \u0433\u0440\u0430\u0444\u0456\u043A", "\u0423\u0447\u0430\u0441\u0442\u044C"][j]), /* @__PURE__ */ React.createElement("strong", null, info[j])))), /* @__PURE__ */ React.createElement("div", { className: "tabs" }, ["\u042F\u043A \u043F\u0456\u0434\u0433\u043E\u0442\u0443\u0432\u0430\u0442\u0438\u0441\u044F", "\u0415\u0442\u0430\u043F\u0438 \u0432\u0456\u0434\u0431\u043E\u0440\u0443"].map((label, j) => /* @__PURE__ */ React.createElement(
+  ))), /* @__PURE__ */ React.createElement("p", { className: "break" }, o.info), /* @__PURE__ */ React.createElement("div", { className: "ot-info-strip" }, /* @__PURE__ */ React.createElement("span", null, "\u0412\u043B\u0430\u0441\u043D\u0438\u043A: ", /* @__PURE__ */ React.createElement("b", null, o.ownerName || o.org)), /* @__PURE__ */ React.createElement("span", null, "\u041A\u043E\u043D\u0442\u0430\u043A\u0442: ", /* @__PURE__ */ React.createElement("b", null, o.contact || o.ownerEmail || currentUser.email)), /* @__PURE__ */ React.createElement("span", null, "\u0421\u0442\u0432\u043E\u0440\u0435\u043D\u043E: ", /* @__PURE__ */ React.createElement("b", null, fmtStamp(o.createdAt))), /* @__PURE__ */ React.createElement("span", null, "\u041E\u043D\u043E\u0432\u043B\u0435\u043D\u043E: ", /* @__PURE__ */ React.createElement("b", null, fmtStamp(o.updatedAt)))), info && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "program-facts" }, ["globe", "clock", "cap"].map((k, j) => /* @__PURE__ */ React.createElement("div", { key: j }, /* @__PURE__ */ React.createElement(Icon, { k }), /* @__PURE__ */ React.createElement("small", null, ["\u041B\u043E\u043A\u0430\u0446\u0456\u044F", "\u0422\u0440\u0438\u0432\u0430\u043B\u0456\u0441\u0442\u044C \u0430\u0431\u043E \u0433\u0440\u0430\u0444\u0456\u043A", "\u0423\u0447\u0430\u0441\u0442\u044C"][j]), /* @__PURE__ */ React.createElement("strong", null, info[j])))), /* @__PURE__ */ React.createElement("div", { className: "tabs" }, ["\u042F\u043A \u043F\u0456\u0434\u0433\u043E\u0442\u0443\u0432\u0430\u0442\u0438\u0441\u044F", "\u0415\u0442\u0430\u043F\u0438 \u0432\u0456\u0434\u0431\u043E\u0440\u0443"].map((label, j) => /* @__PURE__ */ React.createElement(
     "button",
     {
       key: j,
@@ -2879,7 +2943,7 @@ function OpportunityPage({ i }) {
       key: j
     },
     s
-  ))))), info && /* @__PURE__ */ React.createElement("section", { className: "panel" }, /* @__PURE__ */ React.createElement("h2", null, "\u0429\u0435 \u043C\u043E\u0436\u043B\u0438\u0432\u043E\u0441\u0442\u0456"), [1, 2].map((offset) => {
+  ))))), info && !own && !canModerate && /* @__PURE__ */ React.createElement("section", { className: "panel" }, /* @__PURE__ */ React.createElement("h2", null, "\u0429\u0435 \u043C\u043E\u0436\u043B\u0438\u0432\u043E\u0441\u0442\u0456"), [1, 2].map((offset) => {
     let j = (i + offset) % publicOffers.length;
     return /* @__PURE__ */ React.createElement(
       PageLink,
@@ -2891,7 +2955,60 @@ function OpportunityPage({ i }) {
         act: () => offer(j)
       }
     );
-  }))), /* @__PURE__ */ React.createElement("aside", { className: "stack application" }, /* @__PURE__ */ React.createElement("section", { className: "panel stack" }, info ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(
+  }))), /* @__PURE__ */ React.createElement("aside", { className: "stack application" }, /* @__PURE__ */ React.createElement("section", { className: "panel stack" }, canModerate ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("h2", null, "\u041C\u043E\u0434\u0435\u0440\u0430\u0446\u0456\u044F"), /* @__PURE__ */ React.createElement("strong", null, o.status), /* @__PURE__ */ React.createElement("small", null, "\u041F\u043E\u0434\u0430\u043D\u043E: ", fmtStamp(o.submittedAt || o.updatedAt), " \xB7 ", o.ownerName || o.org, " \xB7 ", o.contact || o.ownerEmail || ""), /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      className: "primary approve",
+      onClick: later(() => review(i, "approve"))
+    },
+    "\u0421\u0445\u0432\u0430\u043B\u0438\u0442\u0438"
+  ), /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      className: "pad request-changes",
+      onClick: () => requestChanges(i)
+    },
+    "\u041F\u043E\u0432\u0435\u0440\u043D\u0443\u0442\u0438 \u043D\u0430 \u0434\u043E\u043E\u043F\u0440\u0430\u0446\u044E\u0432\u0430\u043D\u043D\u044F"
+  ), /* @__PURE__ */ React.createElement("button", { className: "pad reject-opp", onClick: () => reject(i) }, "\u0412\u0456\u0434\u0445\u0438\u043B\u0438\u0442\u0438")) : own ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("h2", null, "\u0423\u043F\u0440\u0430\u0432\u043B\u0456\u043D\u043D\u044F \u043C\u043E\u0436\u043B\u0438\u0432\u0456\u0441\u0442\u044E"), /* @__PURE__ */ React.createElement("div", { className: "ot-meta" }, /* @__PURE__ */ React.createElement("span", { className: oppStatusTone(o.status) }, o.status)), o.reason && /* @__PURE__ */ React.createElement(
+    "div",
+    {
+      className: "ot-callout " + (o.status === "\u0412\u0456\u0434\u0445\u0438\u043B\u0435\u043D\u043E" ? "is-bad" : "is-warn")
+    },
+    /* @__PURE__ */ React.createElement("small", null, "\u041A\u043E\u043C\u0435\u043D\u0442\u0430\u0440 \u043C\u043E\u0434\u0435\u0440\u0430\u0442\u043E\u0440\u0430"),
+    /* @__PURE__ */ React.createElement("span", { className: "break" }, o.reason)
+  ), /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      className: "pad edit-opp",
+      disabled: !canEdit,
+      onClick: () => editOpportunity(i)
+    },
+    "\u0420\u0435\u0434\u0430\u0433\u0443\u0432\u0430\u0442\u0438"
+  ), (o.status === "\u0427\u0435\u0440\u043D\u0435\u0442\u043A\u0430" || o.status === "\u041F\u043E\u0442\u0440\u0435\u0431\u0443\u0454 \u043F\u0440\u0430\u0432\u043E\u043A") && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      className: "primary submit-review",
+      disabled: !canSubmitReview,
+      onClick: () => submitForReview(i)
+    },
+    "\u041D\u0430\u0434\u0456\u0441\u043B\u0430\u0442\u0438 \u043D\u0430 \u043C\u043E\u0434\u0435\u0440\u0430\u0446\u0456\u044E"
+  ), o.status === "\u041F\u043E\u0442\u0440\u0435\u0431\u0443\u0454 \u043F\u0440\u0430\u0432\u043E\u043A" && !o.editedAfterChanges && /* @__PURE__ */ React.createElement("small", null, "\u0412\u043D\u0435\u0441\u0456\u0442\u044C \u0437\u043C\u0456\u043D\u0438 \u043F\u0435\u0440\u0435\u0434 \u043F\u043E\u0432\u0442\u043E\u0440\u043D\u0438\u043C \u043D\u0430\u0434\u0441\u0438\u043B\u0430\u043D\u043D\u044F\u043C.")), /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      className: "pad delete-draft",
+      disabled: !canDelete,
+      onClick: () => deleteDraft(i)
+    },
+    "\u0412\u0438\u0434\u0430\u043B\u0438\u0442\u0438"
+  ), o.status === "\u041E\u043F\u0443\u0431\u043B\u0456\u043A\u043E\u0432\u0430\u043D\u043E" && /* @__PURE__ */ React.createElement("label", { className: "tile-check" }, /* @__PURE__ */ React.createElement(
+    "input",
+    {
+      type: "checkbox",
+      className: "hide-opp",
+      checked: !!o.hidden,
+      onChange: () => toggleHiddenOffer(i)
+    }
+  ), "\u0421\u0445\u043E\u0432\u0430\u0442\u0438 \u0437 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0443"), /* @__PURE__ */ React.createElement("button", { className: "pad", onClick: () => people(i) }, "\u0412\u0456\u0434\u0433\u0443\u043A\u0438 \xB7 ", activeApplicantsCount), canEdit && /* @__PURE__ */ React.createElement("details", { className: "opt-cover" }, /* @__PURE__ */ React.createElement("summary", null, "\u041E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u043D\u044F"), /* @__PURE__ */ React.createElement("button", { className: "link", onClick: () => editBanner(i) }, "\u041D\u0430\u043B\u0430\u0448\u0442\u0443\u0432\u0430\u0442\u0438 \u043E\u0431\u043A\u043B\u0430\u0434\u0438\u043D\u043A\u0443"))) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(
     "button",
     {
       className: "pad fav-program",
@@ -2900,28 +3017,57 @@ function OpportunityPage({ i }) {
     },
     /* @__PURE__ */ React.createElement(Icon, { k: "save", fill: saved }),
     saved ? "\u0417\u0431\u0435\u0440\u0435\u0436\u0435\u043D\u043E" : "\u0417\u0431\u0435\u0440\u0435\u0433\u0442\u0438"
-  ), o.closed ? /* @__PURE__ */ React.createElement("div", { className: "stack" }, /* @__PURE__ */ React.createElement("h2", null, "\u041D\u0430\u0431\u0456\u0440 \u0437\u0430\u043A\u0440\u0438\u0442\u043E"), /* @__PURE__ */ React.createElement("p", null, "\u041E\u0440\u0433\u0430\u043D\u0456\u0437\u0430\u0442\u043E\u0440 \u0431\u0456\u043B\u044C\u0448\u0435 \u043D\u0435 \u043F\u0440\u0438\u0439\u043C\u0430\u0454 \u0437\u0430\u044F\u0432\u043A\u0438."), /* @__PURE__ */ React.createElement("button", { className: "pad", onClick: later(() => go(3)) }, "\u0406\u043D\u0448\u0456 \u043C\u043E\u0436\u043B\u0438\u0432\u043E\u0441\u0442\u0456")) : state === 0 ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("h2", null, "\u0425\u043E\u0447\u0435\u0442\u0435 \u0434\u043E\u043B\u0443\u0447\u0438\u0442\u0438\u0441\u044F?"), /* @__PURE__ */ React.createElement("p", null, "\u041A\u043E\u0440\u043E\u0442\u043A\u043E \u0440\u043E\u0437\u043A\u0430\u0436\u0456\u0442\u044C, \u0447\u043E\u043C\u0443 \u043E\u0431\u0440\u0430\u043B\u0438 \u0446\u044E \u043C\u043E\u0436\u043B\u0438\u0432\u0456\u0441\u0442\u044C."), /* @__PURE__ */ React.createElement("button", { className: "primary apply", onClick: apply }, "\u041F\u043E\u0434\u0430\u0442\u0438 \u0437\u0430\u044F\u0432\u043A\u0443 ", /* @__PURE__ */ React.createElement(Icon, { k: "arrow" }))) : state === 1 ? /* @__PURE__ */ React.createElement("form", { className: "stack", onSubmit: submit }, /* @__PURE__ */ React.createElement("h2", null, "\u041C\u043E\u044F \u0437\u0430\u044F\u0432\u043A\u0430"), /* @__PURE__ */ React.createElement("label", null, "\u041C\u043E\u0442\u0438\u0432\u0430\u0446\u0456\u044F", /* @__PURE__ */ React.createElement(
+  ), hasActiveApp ? /* @__PURE__ */ React.createElement("div", { className: "stack confirmed" }, /* @__PURE__ */ React.createElement(
+    "span",
+    {
+      className: "tag " + (existingApp.status === "accepted" ? "good" : existingApp.status === "rejected" ? "urgent" : "")
+    },
+    appStatuses[existingApp.status] || "\u041D\u0430\u0434\u0456\u0441\u043B\u0430\u043D\u043E"
+  ), /* @__PURE__ */ React.createElement("h2", null, "\u0417\u0430\u044F\u0432\u043A\u0443 \u043F\u043E\u0434\u0430\u043D\u043E"), /* @__PURE__ */ React.createElement("small", null, fmtStamp(existingApp.sentAt), " \xB7 \u041A\u043E\u043D\u0442\u0430\u043A\u0442: ", existingApp.contact), existingApp.brief && /* @__PURE__ */ React.createElement("p", { className: "break" }, existingApp.brief), /* @__PURE__ */ React.createElement("p", { className: "break" }, existingApp.motivation), existingApp.ownerComment && /* @__PURE__ */ React.createElement("div", { className: "ot-callout" }, /* @__PURE__ */ React.createElement("small", null, "\u041A\u043E\u043C\u0435\u043D\u0442\u0430\u0440 \u043E\u0440\u0433\u0430\u043D\u0456\u0437\u0430\u0442\u043E\u0440\u0430"), /* @__PURE__ */ React.createElement("span", { className: "break" }, existingApp.ownerComment)), ["sent", "under_review"].includes(existingApp.status) && /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      className: "pad withdraw-btn",
+      onClick: () => confirmWithdrawApp(i)
+    },
+    "\u0412\u0456\u0434\u043A\u043B\u0438\u043A\u0430\u0442\u0438 \u0437\u0430\u044F\u0432\u043A\u0443"
+  ), /* @__PURE__ */ React.createElement("button", { className: "pad", onClick: later(() => go(3, 2)) }, "\u041C\u043E\u0457 \u0437\u0430\u044F\u0432\u043A\u0438")) : !recruiting ? /* @__PURE__ */ React.createElement("div", { className: "stack" }, /* @__PURE__ */ React.createElement("h2", null, "\u041D\u0430\u0431\u0456\u0440 \u0437\u0430\u043A\u0440\u0438\u0442\u043E"), /* @__PURE__ */ React.createElement("p", null, "\u041E\u0440\u0433\u0430\u043D\u0456\u0437\u0430\u0442\u043E\u0440 \u043D\u0430\u0440\u0430\u0437\u0456 \u043D\u0435 \u043F\u0440\u0438\u0439\u043C\u0430\u0454 \u043D\u043E\u0432\u0456 \u0437\u0430\u044F\u0432\u043A\u0438."), /* @__PURE__ */ React.createElement("button", { className: "pad", onClick: later(() => go(3)) }, "\u0406\u043D\u0448\u0456 \u043C\u043E\u0436\u043B\u0438\u0432\u043E\u0441\u0442\u0456")) : (existingApp?.withdrawCount || 0) >= 3 ? /* @__PURE__ */ React.createElement("div", { className: "stack" }, /* @__PURE__ */ React.createElement("h2", null, "\u041F\u043E\u0432\u0442\u043E\u0440\u043D\u0435 \u043F\u043E\u0434\u0430\u043D\u043D\u044F \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0435"), /* @__PURE__ */ React.createElement("p", null, "\u0412\u0438 \u0432\u0456\u0434\u043A\u043B\u0438\u043A\u0430\u043B\u0438 \u0437\u0430\u044F\u0432\u043A\u0443 \u043D\u0430 \u0446\u044E \u043C\u043E\u0436\u043B\u0438\u0432\u0456\u0441\u0442\u044C \u043C\u0430\u043A\u0441\u0438\u043C\u0430\u043B\u044C\u043D\u0443 \u043A\u0456\u043B\u044C\u043A\u0456\u0441\u0442\u044C \u0440\u0430\u0437\u0456\u0432 (3).")) : state === 0 ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("h2", null, "\u0425\u043E\u0447\u0435\u0442\u0435 \u0434\u043E\u043B\u0443\u0447\u0438\u0442\u0438\u0441\u044F?"), /* @__PURE__ */ React.createElement("p", null, "\u041A\u043E\u0440\u043E\u0442\u043A\u043E \u0440\u043E\u0437\u043A\u0430\u0436\u0456\u0442\u044C \u043F\u0440\u043E \u0441\u0435\u0431\u0435 \u0442\u0430 \u0447\u043E\u043C\u0443 \u043E\u0431\u0440\u0430\u043B\u0438 \u0446\u044E \u043C\u043E\u0436\u043B\u0438\u0432\u0456\u0441\u0442\u044C."), /* @__PURE__ */ React.createElement("button", { className: "primary apply", onClick: apply }, "\u0412\u0456\u0434\u0433\u0443\u043A\u043D\u0443\u0442\u0438\u0441\u044F \u043D\u0430 \u043C\u043E\u0436\u043B\u0438\u0432\u0456\u0441\u0442\u044C ", /* @__PURE__ */ React.createElement(Icon, { k: "arrow" }))) : /* @__PURE__ */ React.createElement("form", { className: "stack", noValidate: true, onSubmit: submit }, /* @__PURE__ */ React.createElement("h2", null, "\u041C\u043E\u044F \u0437\u0430\u044F\u0432\u043A\u0430"), /* @__PURE__ */ React.createElement("small", null, currentUser.name, " \xB7 ", currentUser.email), /* @__PURE__ */ React.createElement("label", null, "\u041A\u043E\u043D\u0442\u0430\u043A\u0442\u043D\u0456 \u0434\u0430\u043D\u0456", /* @__PURE__ */ React.createElement(
+    "input",
+    {
+      name: "contact",
+      value: contact,
+      placeholder: currentUser.email,
+      onChange: (e) => {
+        writeContact(e.target.value);
+        saveDraft({ contact: e.target.value });
+      }
+    }
+  )), /* @__PURE__ */ React.createElement("small", null, "Telegram (@username), +380... \u0430\u0431\u043E email (\u0437\u0430 \u0437\u0430\u043C\u043E\u0432\u0447\u0443\u0432\u0430\u043D\u043D\u044F\u043C \u2014 \u043A\u043E\u0440\u043F\u043E\u0440\u0430\u0442\u0438\u0432\u043D\u0430 \u043F\u043E\u0448\u0442\u0430)"), /* @__PURE__ */ React.createElement("label", null, "\u041A\u043E\u0440\u043E\u0442\u043A\u043E \u043F\u0440\u043E \u0441\u0435\u0431\u0435", /* @__PURE__ */ React.createElement(
     "textarea",
     {
-      rows: 6,
+      name: "brief",
+      rows: 3,
+      maxLength: 600,
+      value: brief,
+      placeholder: "\u041A\u0443\u0440\u0441, \u043D\u0430\u0432\u0438\u0447\u043A\u0438 \u0430\u0431\u043E \u0434\u043E\u0441\u0432\u0456\u0434",
+      onChange: (e) => {
+        writeBrief(e.target.value);
+        saveDraft({ brief: e.target.value });
+      }
+    }
+  )), /* @__PURE__ */ React.createElement("label", null, "\u041C\u043E\u0442\u0438\u0432\u0430\u0446\u0456\u044F", /* @__PURE__ */ React.createElement(
+    "textarea",
+    {
+      name: "motivation",
+      rows: 5,
       maxLength: 1200,
       value: letter,
       placeholder: "\u0427\u043E\u043C\u0443 \u0446\u0435 \u0446\u0456\u043A\u0430\u0432\u043E \u0441\u0430\u043C\u0435 \u0432\u0430\u043C?",
       onChange: (e) => {
-        data.letters[i] = e.target.value;
         write(e.target.value);
-        save();
+        saveDraft({ motivation: e.target.value });
       }
     }
-  )), /* @__PURE__ */ React.createElement("small", null, letter.length, "/1200 \xB7 \u0414\u0435\u043C\u043E, \u0431\u0435\u0437 \u043D\u0430\u0434\u0441\u0438\u043B\u0430\u043D\u043D\u044F"), /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "submit",
-      className: "primary",
-      disabled: !letter.trim()
-    },
-    "\u0417\u0431\u0435\u0440\u0435\u0433\u0442\u0438 \u0437\u0430\u044F\u0432\u043A\u0443"
-  ), /* @__PURE__ */ React.createElement(
+  )), formError && /* @__PURE__ */ React.createElement("small", { role: "alert", className: "banner-error" }, formError), /* @__PURE__ */ React.createElement("small", null, letter.length, "/1200"), /* @__PURE__ */ React.createElement("button", { type: "submit", className: "primary" }, "\u041D\u0430\u0434\u0456\u0441\u043B\u0430\u0442\u0438 \u0432\u0456\u0434\u0433\u0443\u043A"), /* @__PURE__ */ React.createElement(
     "button",
     {
       type: "button",
@@ -2929,14 +3075,7 @@ function OpportunityPage({ i }) {
       onClick: () => stage(0)
     },
     "\u0417\u0433\u043E\u0440\u043D\u0443\u0442\u0438 \u0447\u0435\u0440\u043D\u0435\u0442\u043A\u0443"
-  )) : /* @__PURE__ */ React.createElement("div", { className: "stack confirmed" }, /* @__PURE__ */ React.createElement("span", { className: "tag good" }, "\u041D\u0430 \u0440\u043E\u0437\u0433\u043B\u044F\u0434\u0456"), /* @__PURE__ */ React.createElement("h2", null, "\u0417\u0430\u044F\u0432\u043A\u0443 \u043F\u043E\u0434\u0430\u043D\u043E"), /* @__PURE__ */ React.createElement("p", { className: "break" }, data.apps[i]), /* @__PURE__ */ React.createElement("button", { className: "pad", onClick: later(() => go(3, 2)) }, "\u041C\u043E\u0457 \u0437\u0430\u044F\u0432\u043A\u0438"))) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("h2", null, "\u041C\u043E\u0454 \u043E\u0433\u043E\u043B\u043E\u0448\u0435\u043D\u043D\u044F"), opp !== 4 && /* @__PURE__ */ React.createElement("details", { className: "opt-cover" }, /* @__PURE__ */ React.createElement("summary", null, "\u041E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u043D\u044F"), /* @__PURE__ */ React.createElement("button", { className: "link", onClick: () => editBanner(i) }, "\u041D\u0430\u043B\u0430\u0448\u0442\u0443\u0432\u0430\u0442\u0438 \u043E\u0431\u043A\u043B\u0430\u0434\u0438\u043D\u043A\u0443")), /* @__PURE__ */ React.createElement("strong", null, o.status), o.reason && /* @__PURE__ */ React.createElement("p", { className: "break" }, o.reason), opp === 4 && o.status === "\u041D\u0430 \u0440\u043E\u0437\u0433\u043B\u044F\u0434\u0456" ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      className: "primary approve",
-      onClick: later(() => review(i, true))
-    },
-    "\u0421\u0445\u0432\u0430\u043B\u0438\u0442\u0438"
-  ), /* @__PURE__ */ React.createElement("button", { className: "pad", onClick: () => reject(i) }, "\u0412\u0456\u0434\u0445\u0438\u043B\u0438\u0442\u0438")) : /* @__PURE__ */ React.createElement("button", { className: "pad", onClick: () => people(i) }, "\u041F\u0435\u0440\u0435\u0433\u043B\u044F\u043D\u0443\u0442\u0438 \u043A\u0430\u043D\u0434\u0438\u0434\u0430\u0442\u0456\u0432"))))));
+  )))))));
 }
 function SplitGrip() {
   const [stacked, stack] = useState(innerWidth <= 900);

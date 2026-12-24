@@ -3164,12 +3164,33 @@ const program = [
 ];
 function OpportunityPage({ i }) {
   const o = all()[i],
+    own = isOwnOffer(i),
+    canModerate = opp === 4 && o.status === "На розгляді" && (demoOtherMod || !own),
+    unavail = !own && !canModerate ? oppUnavailableReason(o) : "",
     info = program[i] || o.facts,
+    existingApp = normalizeApp(data.apps[i]),
+    hasActiveApp = !!existingApp && existingApp.status !== "withdrawn",
     [saved, setSaved] = useState(data.fav.includes(i)),
-    [state, stage] = useState(data.apps[i] ? 2 : 0),
-    [letter, write] = useState(data.letters[i] || ""),
+    [state, stage] = useState(hasActiveApp ? 2 : 0),
+    draft = typeof data.letters[i] === "object" && data.letters[i]
+      ? data.letters[i]
+      : { motivation: data.letters[i] || "", brief: "", contact: "" },
+    [letter, write] = useState(draft.motivation || ""),
+    [brief, writeBrief] = useState(draft.brief || ""),
+    [contact, writeContact] = useState(draft.contact || ""),
+    [formError, setFormError] = useState(""),
     [tab, pick] = useState(0);
+
+  function saveDraft(next) {
+    data.letters[i] = {
+      motivation: next.motivation ?? letter,
+      brief: next.brief ?? brief,
+      contact: next.contact ?? contact,
+    };
+    save();
+  }
   function favorite() {
+    if (own) return;
     data.fav = saved ? data.fav.filter((k) => k !== i) : [...data.fav, i];
     save();
     setSaved(!saved);
@@ -3177,12 +3198,41 @@ function OpportunityPage({ i }) {
   }
   function submit(e) {
     e.preventDefault();
-    if (!letter.trim()) return;
-    data.apps[i] = letter.trim();
+    setFormError("");
+    if (!canAcceptApps(o) || own) return;
+    if ((existingApp?.withdrawCount || 0) >= 3) {
+      setFormError("Досягнуто ліміту відкликань для цієї можливості (3 рази).");
+      return;
+    }
+    if (!isValidContact(contact)) {
+      const msg = "Невірний формат контактних даних (введіть @telegram, +380... або email)";
+      setFormError(msg);
+      toast(msg);
+      return;
+    }
+    if (!brief.trim() || !letter.trim()) {
+      const msg = "Заповніть короткий опис про себе та мотивацію.";
+      setFormError(msg);
+      toast(msg);
+      return;
+    }
+    data.apps[i] = {
+      motivation: letter.trim(),
+      brief: brief.trim(),
+      contact: contact.trim() || currentUser.email,
+      email: currentUser.email,
+      name: currentUser.name,
+      sentAt: nowStamp(),
+      status: "sent",
+      ownerComment: "",
+      withdrawCount: existingApp?.withdrawCount || 0,
+    };
     delete data.letters[i];
     save();
+    pushNotification("Заявку надіслано", o.t, i);
     stage(2);
     burst();
+    toast("Заявку надіслано!");
   }
   function apply() {
     stage(1);
@@ -3192,6 +3242,58 @@ function OpportunityPage({ i }) {
       field?.scrollIntoView?.({ block: "center" });
     }, 80);
   }
+  if (unavail) {
+    return (
+      <>
+        <PageHead
+          kind="opportunity"
+          title={o.t}
+          info={unavail}
+          eyebrow={o.type}
+          i={i}
+        />
+        <div className="details-layout opportunities">
+          <div className="stack">
+            <section className="panel stack">
+              <h2>{unavail}</h2>
+              <p>
+                {o.status === "Відхилено"
+                  ? "Ця можливість більше недоступна для перегляду."
+                  : "Ця можливість тимчасово недоступна для перегляду, оскільки перебуває на перевірці або доопрацюванні."}
+              </p>
+              <button className="pad" onClick={later(() => go(3))}>
+                Повернутися до каталогу
+              </button>
+            </section>
+          </div>
+          <aside className="stack application">
+            <section className="panel stack">
+              {saved && (
+                <button
+                  className="pad fav-program"
+                  aria-pressed={saved}
+                  onClick={favorite}
+                >
+                  <Icon k="save" fill={saved} />
+                  Прибрати з обраного
+                </button>
+              )}
+            </section>
+          </aside>
+        </div>
+      </>
+    );
+  }
+  const recruiting = canAcceptApps(o);
+  const canEdit = own && ["Чернетка", "Потребує правок", "Опубліковано"].includes(o.status);
+  const canSubmitReview =
+    own &&
+    (o.status === "Чернетка" ||
+      (o.status === "Потребує правок" && !!o.editedAfterChanges));
+  const canDelete = own && o.status === "Чернетка";
+  const activeApplicantsCount = own
+    ? (o.applicants || []).filter((a) => a.status !== "withdrawn").length
+    : 0;
   return (
     <>
       <PageHead
@@ -3205,6 +3307,18 @@ function OpportunityPage({ i }) {
         <div className="stack">
           <section className="panel stack">
             <h2>Про можливість</h2>
+            <div className="ot-meta">
+              {o.status && (
+                <span className={oppStatusTone(o.status)}>{o.status}</span>
+              )}
+              <span>Фаза · {phaseLabel(o.phase)}</span>
+              {recruiting ? (
+                <span className="ot-status-ok">Набір відкрито</span>
+              ) : (
+                <b>Набір закрито</b>
+              )}
+              <em>{paymentLabel(o)}</em>
+            </div>
             <div className="ot-tags">
               {(o.tags || []).map((id) => (
                 <button
@@ -3216,8 +3330,21 @@ function OpportunityPage({ i }) {
                 </button>
               ))}
             </div>
-            {o.pay && <strong>Винагорода · {o.pay}</strong>}
             <p className="break">{o.info}</p>
+            <div className="ot-info-strip">
+              <span>
+                Власник: <b>{o.ownerName || o.org}</b>
+              </span>
+              <span>
+                Контакт: <b>{o.contact || o.ownerEmail || currentUser.email}</b>
+              </span>
+              <span>
+                Створено: <b>{fmtStamp(o.createdAt)}</b>
+              </span>
+              <span>
+                Оновлено: <b>{fmtStamp(o.updatedAt)}</b>
+              </span>
+            </div>
             {info && (
               <>
                 <div className="program-facts">
@@ -3266,7 +3393,7 @@ function OpportunityPage({ i }) {
               </>
             )}
           </section>
-          {info && (
+          {info && !own && !canModerate && (
             <section className="panel">
               <h2>Ще можливості</h2>
               {[1, 2].map((offset) => {
@@ -3286,7 +3413,98 @@ function OpportunityPage({ i }) {
         </div>
         <aside className="stack application">
           <section className="panel stack">
-            {info ? (
+            {canModerate ? (
+              <>
+                <h2>Модерація</h2>
+                <strong>{o.status}</strong>
+                <small>
+                  Подано: {fmtStamp(o.submittedAt || o.updatedAt)} · {o.ownerName || o.org} · {o.contact || o.ownerEmail || ""}
+                </small>
+                <button
+                  className="primary approve"
+                  onClick={later(() => review(i, "approve"))}
+                >
+                  Схвалити
+                </button>
+                <button
+                  className="pad request-changes"
+                  onClick={() => requestChanges(i)}
+                >
+                  Повернути на доопрацювання
+                </button>
+                <button className="pad reject-opp" onClick={() => reject(i)}>
+                  Відхилити
+                </button>
+              </>
+            ) : own ? (
+              <>
+                <h2>Управління можливістю</h2>
+                <div className="ot-meta">
+                  <span className={oppStatusTone(o.status)}>{o.status}</span>
+                </div>
+                {o.reason && (
+                  <div
+                    className={
+                      "ot-callout " +
+                      (o.status === "Відхилено" ? "is-bad" : "is-warn")
+                    }
+                  >
+                    <small>Коментар модератора</small>
+                    <span className="break">{o.reason}</span>
+                  </div>
+                )}
+                <button
+                  className="pad edit-opp"
+                  disabled={!canEdit}
+                  onClick={() => editOpportunity(i)}
+                >
+                  Редагувати
+                </button>
+                {(o.status === "Чернетка" || o.status === "Потребує правок") && (
+                  <>
+                    <button
+                      className="primary submit-review"
+                      disabled={!canSubmitReview}
+                      onClick={() => submitForReview(i)}
+                    >
+                      Надіслати на модерацію
+                    </button>
+                    {o.status === "Потребує правок" && !o.editedAfterChanges && (
+                      <small>Внесіть зміни перед повторним надсиланням.</small>
+                    )}
+                  </>
+                )}
+                <button
+                  className="pad delete-draft"
+                  disabled={!canDelete}
+                  onClick={() => deleteDraft(i)}
+                >
+                  Видалити
+                </button>
+                {o.status === "Опубліковано" && (
+                  <label className="tile-check">
+                    <input
+                      type="checkbox"
+                      className="hide-opp"
+                      checked={!!o.hidden}
+                      onChange={() => toggleHiddenOffer(i)}
+                    />
+                    Сховати з каталогу
+                  </label>
+                )}
+                <button className="pad" onClick={() => people(i)}>
+                  Відгуки · {activeApplicantsCount}
+                </button>
+                {canEdit && (
+                  <details className="opt-cover">
+                    <summary>Оформлення</summary>
+                    <button className="link" onClick={() => editBanner(i)}>
+                      Налаштувати обкладинку
+                    </button>
+                  </details>
+                )}
+              </>
+            ) : (
               <>
                 <button
                   className="pad fav-program"
@@ -3296,46 +3514,122 @@ function OpportunityPage({ i }) {
                   <Icon k="save" fill={saved} />
                   {saved ? "Збережено" : "Зберегти"}
                 </button>
-                {o.closed ? (
+                {hasActiveApp ? (
+                  <div className="stack confirmed">
+                    <span
+                      className={
+                        "tag " +
+                        (existingApp.status === "accepted"
+                          ? "good"
+                          : existingApp.status === "rejected"
+                            ? "urgent"
+                            : "")
+                      }
+                    >
+                      {appStatuses[existingApp.status] || "Надіслано"}
+                    </span>
+                    <h2>Заявку подано</h2>
+                    <small>
+                      {fmtStamp(existingApp.sentAt)} · Контакт: {existingApp.contact}
+                    </small>
+                    {existingApp.brief && (
+                      <p className="break">{existingApp.brief}</p>
+                    )}
+                    <p className="break">{existingApp.motivation}</p>
+                    {existingApp.ownerComment && (
+                      <div className="ot-callout">
+                        <small>Коментар організатора</small>
+                        <span className="break">{existingApp.ownerComment}</span>
+                      </div>
+                    )}
+                    {["sent", "under_review"].includes(existingApp.status) && (
+                      <button
+                        className="pad withdraw-btn"
+                        onClick={() => confirmWithdrawApp(i)}
+                      >
+                        Відкликати заявку
+                      </button>
+                    )}
+                    <button className="pad" onClick={later(() => go(3, 2))}>
+                      Мої заявки
+                    </button>
+                  </div>
+                ) : !recruiting ? (
                   <div className="stack">
                     <h2>Набір закрито</h2>
-                    <p>Організатор більше не приймає заявки.</p>
+                    <p>Організатор наразі не приймає нові заявки.</p>
                     <button className="pad" onClick={later(() => go(3))}>
                       Інші можливості
                     </button>
                   </div>
+                ) : (existingApp?.withdrawCount || 0) >= 3 ? (
+                  <div className="stack">
+                    <h2>Повторне подання недоступне</h2>
+                    <p>Ви відкликали заявку на цю можливість максимальну кількість разів (3).</p>
+                  </div>
                 ) : state === 0 ? (
                   <>
                     <h2>Хочете долучитися?</h2>
-                    <p>Коротко розкажіть, чому обрали цю можливість.</p>
+                    <p>Коротко розкажіть про себе та чому обрали цю можливість.</p>
                     <button className="primary apply" onClick={apply}>
-                      Подати заявку <Icon k="arrow" />
+                      Відгукнутися на можливість <Icon k="arrow" />
                     </button>
                   </>
-                ) : state === 1 ? (
-                  <form className="stack" onSubmit={submit}>
+                ) : (
+                  <form className="stack" noValidate onSubmit={submit}>
                     <h2>Моя заявка</h2>
+                    <small>
+                      {currentUser.name} · {currentUser.email}
+                    </small>
+                    <label>
+                      Контактні дані
+                      <input
+                        name="contact"
+                        value={contact}
+                        placeholder={currentUser.email}
+                        onChange={(e) => {
+                          writeContact(e.target.value);
+                          saveDraft({ contact: e.target.value });
+                        }}
+                      />
+                    </label>
+                    <small>Telegram (@username), +380... або email (за замовчуванням — корпоративна пошта)</small>
+                    <label>
+                      Коротко про себе
+                      <textarea
+                        name="brief"
+                        rows={3}
+                        maxLength={600}
+                        value={brief}
+                        placeholder="Курс, навички або досвід"
+                        onChange={(e) => {
+                          writeBrief(e.target.value);
+                          saveDraft({ brief: e.target.value });
+                        }}
+                      />
+                    </label>
                     <label>
                       Мотивація
                       <textarea
-                        rows={6}
+                        name="motivation"
+                        rows={5}
                         maxLength={1200}
                         value={letter}
                         placeholder="Чому це цікаво саме вам?"
                         onChange={(e) => {
-                          data.letters[i] = e.target.value;
                           write(e.target.value);
-                          save();
+                          saveDraft({ motivation: e.target.value });
                         }}
                       />
                     </label>
-                    <small>{letter.length}/1200 · Демо, без надсилання</small>
-                    <button
-                      type="submit"
-                      className="primary"
-                      disabled={!letter.trim()}
-                    >
-                      Зберегти заявку
+                    {formError && (
+                      <small role="alert" className="banner-error">
+                        {formError}
+                      </small>
+                    )}
+                    <small>{letter.length}/1200</small>
+                    <button type="submit" className="primary">
+                      Надіслати відгук
                     </button>
                     <button
                       type="button"
@@ -3345,46 +3639,6 @@ function OpportunityPage({ i }) {
                       Згорнути чернетку
                     </button>
                   </form>
-                ) : (
-                  <div className="stack confirmed">
-                    <span className="tag good">На розгляді</span>
-                    <h2>Заявку подано</h2>
-                    <p className="break">{data.apps[i]}</p>
-                    <button className="pad" onClick={later(() => go(3, 2))}>
-                      Мої заявки
-                    </button>
-                  </div>
-                )}
-              </>
-            ) : (
-              <>
-                <h2>Моє оголошення</h2>
-                {opp !== 4 && (
-                  <details className="opt-cover">
-                    <summary>Оформлення</summary>
-                    <button className="link" onClick={() => editBanner(i)}>
-                      Налаштувати обкладинку
-                    </button>
-                  </details>
-                )}
-                <strong>{o.status}</strong>
-                {o.reason && <p className="break">{o.reason}</p>}
-                {opp === 4 && o.status === "На розгляді" ? (
-                  <>
-                    <button
-                      className="primary approve"
-                      onClick={later(() => review(i, true))}
-                    >
-                      Схвалити
-                    </button>
-                    <button className="pad" onClick={() => reject(i)}>
-                      Відхилити
-                    </button>
-                  </>
-                ) : (
-                  <button className="pad" onClick={() => people(i)}>
-                    Переглянути кандидатів
-                  </button>
                 )}
               </>
             )}

@@ -137,8 +137,14 @@ function stored() {
   await click("dialog form .primary");
   assert.equal(all(".ot-card .ot-chip").length, 2);
   assert.equal($(".ot-card .ribbon-art").dataset.scene, preview);
-  await click(".tabs button:last-child");
   await click(".ot-card .course");
+  await click(".submit-review");
+  await open();
+  await click(".tabs button:last-child");
+  await click(".mod-demo-switch");
+  const createdCard = all(".ot-card").find((c) => c.textContent.includes("Demo example"));
+  assert.ok(createdCard);
+  await click(createdCard.querySelector(".course"));
   await click(".approve");
   await open();
   await click(".ot-toggle");

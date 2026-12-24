@@ -215,6 +215,9 @@ let data = {
     dark: true,
     read: false,
     linked: true,
+    notifications: [],
+    paymentFilter: "",
+    modPending: null,
   },
   page = 0,
   study = 0,
@@ -425,6 +428,10 @@ function togglePinned(i) {
   render();
 }
 function pinOffer(i) {
+  if (isOwnOffer(i)) {
+    toast("Власне оголошення не можна додати в обране");
+    return;
+  }
   data.fav = data.fav.includes(i)
     ? data.fav.filter((x) => x !== i)
     : [...data.fav, i];
@@ -435,8 +442,10 @@ function pinOffer(i) {
     if (page === 3 && $(".tabs button:nth-child(2)"))
       $(".tabs button:nth-child(2)").textContent =
         "Обране · " + data.fav.length;
-    el.classList.toggle("marked", data.fav.includes(i));
-    el.setAttribute("aria-pressed", String(data.fav.includes(i)));
+    if (el) {
+      el.classList.toggle("marked", data.fav.includes(i));
+      el.setAttribute("aria-pressed", String(data.fav.includes(i)));
+    }
   }
   if(page===3 && $(".section-brand")) $(".section-brand").outerHTML=sectionHeading();
   toast(data.fav.includes(i) ? "Збережено в обраному" : "Вилучено з обраного");
@@ -944,13 +953,199 @@ const extraOpportunities = [
   closed,
   facts: [city, time, level, "Порада для заявки", tip],
 }));
+const currentUser = { name: "Єгор Бондаренко", email: "y.bondarenko@karazin.ua" };
+const oppPhases = [
+  ["start", "Старт"],
+  ["active", "Активна"],
+  ["paused", "На паузі"],
+  ["completed", "Завершена"],
+  ["cancelled", "Скасована"],
+];
+const phaseLabel = (p) => oppPhases.find(([k]) => k === p)?.[1] || "Старт";
+const appStatuses = {
+  sent: "Надіслано",
+  under_review: "На розгляді",
+  accepted: "Прийнято",
+  rejected: "Відхилено",
+  withdrawn: "Відкликано",
+};
+const nowStamp = () => new Date().toISOString().slice(0, 16).replace("T", " ");
+const fmtStamp = (s) => {
+  if (!s) return "14 груд. 2026";
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s));
+  if (!m) return String(s);
+  return new Date(+m[1], +m[2] - 1, +m[3], 12).toLocaleDateString("uk-UA", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+};
+function isPaidOffer(o) {
+  if (o.paymentType) return o.paymentType === "paid";
+  return /₴|\$|Стипендія|Грант|Приз/i.test(o.pay || "");
+}
+function paymentLabel(o, compact = false) {
+  if (o.paymentType === "unpaid") return "Неоплачувана";
+  if (o.paymentType === "paid") {
+    if (compact) return o.pay || "Оплачувана";
+    return o.pay ? "Оплачувана · " + o.pay : "Оплачувана";
+  }
+  return isPaidOffer(o) ? (o.pay || "Оплачувана") : "Неоплачувана";
+}
+function isOwnOffer(i) {
+  return i >= publicOffers.length && i < publicOffers.length + data.own.length;
+}
+function isRecruitingFlag(o) {
+  const phase = o.phase || (o.closed ? "paused" : "active");
+  const open = o.acceptsApplications !== undefined ? !!o.acceptsApplications : !o.closed;
+  return open && (phase === "start" || phase === "active");
+}
+function canAcceptApps(o) {
+  return (!o.status || o.status === "Опубліковано") && isRecruitingFlag(o);
+}
+function oppUnavailableReason(o) {
+  if (!o || !o.status || o.status === "Опубліковано") return "";
+  if (o.status === "Відхилено") return "Більше недоступно";
+  return "Тимчасово недоступно";
+}
+function isValidContact(s) {
+  const v = (s || "").trim();
+  if (!v) return true;
+  return (
+    /^@[a-zA-Z0-9_]{3,32}$/.test(v) ||
+    /^(https?:\/\/)?t\.me\/[a-zA-Z0-9_]{3,32}\/?$/i.test(v) ||
+    /^\+?\d[\d\s\-()]{8,18}$/.test(v) ||
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
+  );
+}
+function normalizeApp(raw) {
+  if (!raw) return null;
+  if (typeof raw === "string") {
+    return {
+      motivation: raw,
+      brief: "",
+      contact: currentUser.email,
+      email: currentUser.email,
+      name: currentUser.name,
+      sentAt: "2026-12-14",
+      status: "sent",
+      ownerComment: "",
+      withdrawCount: 0,
+    };
+  }
+  return {
+    motivation: raw.motivation || "",
+    brief: raw.brief || "",
+    contact: raw.contact || currentUser.email,
+    email: raw.email || currentUser.email,
+    name: raw.name || currentUser.name,
+    sentAt: raw.sentAt || "2026-12-14",
+    status: raw.status || "sent",
+    ownerComment: raw.ownerComment || "",
+    withdrawCount: raw.withdrawCount || 0,
+  };
+}
+function hasUnreadNotifications() {
+  return !data.read || (data.notifications || []).some((n) => !n.read);
+}
+function pushNotification(text, sub, oppId) {
+  data.notifications = [
+    {
+      id: nextUID(),
+      text,
+      sub,
+      oppId,
+      read: false,
+      createdAt: "14 груд. 2026",
+    },
+    ...(data.notifications || []),
+  ].slice(0, 30);
+  save();
+  const bell = $("header .tools button[onclick='notifications()']");
+  if (bell) bell.classList.toggle("dot", hasUnreadNotifications());
+}
 const publicOffers = offers.concat(extraOpportunities);
+const demoOwners = [
+  ["Олена Коваленко", "o.kovalenko@karazin.ua", "@karazin_intl"],
+  ["Ігор Мельник", "i.melnyk@karazin.ua", "@kharkiv_it"],
+  ["Людмила Бондар", "l.bondar@karazin.ua", "@studrada_knu"],
+  ["Максим Павленко", "m.pavlenko@karazin.ua", "@ds_lab_knu"],
+  ["Андрій Кравець", "a.kravets@karazin.ua", "+380577075500"],
+  ["Віктор Мороз", "v.moroz@karazin.ua", "v.moroz@karazin.ua"],
+  ["Дмитро Савченко", "d.savchenko@karazin.ua", "@habit_studio"],
+  ["Софія Мельник", "s.melnyk@karazin.ua", "@sofia_atlas"],
+  ["Данило Бондар", "d.bondar@karazin.ua", "@code_together"],
+  ["Ірина Ткаченко", "i.tkachenko@karazin.ua", "i.tkachenko@karazin.ua"],
+  ["Марта Лісова", "m.lisova@karazin.ua", "@health_lab"],
+  ["Олексій Гнатюк", "o.hnatiuk@karazin.ua", "@launch_campus"],
+];
 offers.forEach((o, i) =>
   Object.assign(o, { tags: demoTags[i].split(" "), pay: demoPay[i] }),
 );
+publicOffers.forEach((o, i) => {
+  const [ownerName, ownerEmail, contact] = demoOwners[i] || demoOwners[0];
+  const paid = isPaidOffer(o);
+  Object.assign(o, {
+    status: "Опубліковано",
+    phase: o.closed ? "paused" : i % 3 === 0 ? "start" : "active",
+    acceptsApplications: !o.closed,
+    paymentType: paid ? "paid" : "unpaid",
+    ownerName,
+    ownerEmail,
+    contact,
+    createdAt: "2026-12-" + String(Math.max(1, 14 - i)).padStart(2, "0"),
+    updatedAt: "2026-12-14",
+  });
+});
+if (!Array.isArray(data.modPending)) {
+  data.modPending = [
+    {
+      t: "Лабораторія відкритих даних",
+      org: "Atlas Lab",
+      type: "Практика",
+      info: "Збір та візуалізація відкритих екологічних даних Харкова з використанням Python і QGIS.",
+      tags: ["00", "10", "21", "31"],
+      paymentType: "unpaid",
+      pay: "",
+      phase: "start",
+      acceptsApplications: true,
+      ownerName: "Софія Мельник",
+      ownerEmail: "s.melnyk@karazin.ua",
+      contact: "@sofia_geo",
+      status: "На розгляді",
+      createdAt: "2026-12-13",
+      updatedAt: "2026-12-14",
+      submittedAt: "2026-12-14",
+      external: true,
+      facts: ["Харків", "6 тижнів", "Базові знання", "Порада для заявки", "Опишіть ваш досвід роботи з таблицями або картами."],
+    },
+    {
+      t: "Менторство з UI/UX",
+      org: "Study Loop",
+      type: "Волонтерство",
+      info: "Проводьте щотижневі дизайн-рев’ю для студентських команд та допомагайте покращувати доступність інтерфейсів.",
+      tags: ["06", "16", "21", "30"],
+      paymentType: "paid",
+      pay: "Стипендія 4 000 ₴",
+      phase: "active",
+      acceptsApplications: true,
+      ownerName: "Данило Бондар",
+      ownerEmail: "d.bondar@karazin.ua",
+      contact: "@db_dev",
+      status: "На розгляді",
+      createdAt: "2026-12-12",
+      updatedAt: "2026-12-14",
+      submittedAt: "2026-12-14",
+      external: true,
+      facts: ["Дистанційно", "4 год / тиждень", "Базові знання", "Порада для заявки", "Додайте посилання на портфоліо або навчальний кейс."],
+    },
+  ];
+}
+let demoOtherMod = false;
 const offerTypes = [...new Set(publicOffers.map((o) => o.type))];
 let selectedTags = new Set(data.tagSelection || []),
-  onlyAvailable = !!data.onlyAvailable;
+  onlyAvailable = !!data.onlyAvailable,
+  paymentFilter = data.paymentFilter || "";
 function facetFields(edit = false) {
   return facets
     .map(
@@ -1002,6 +1197,7 @@ function browseFacet(id) {
 function persistTags() {
   data.tagSelection = [...selectedTags];
   data.onlyAvailable = onlyAvailable;
+  data.paymentFilter = paymentFilter;
   save();
 }
 function toggleFacet(id) {
@@ -1013,11 +1209,12 @@ function toggleFacet(id) {
 }
 function resetFacets() {
   selectedTags.clear();
-  filter = offerFilter = "";
+  filter = offerFilter = paymentFilter = "";
   onlyAvailable = false;
   persistTags();
   $(".ot-tools input").value = "";
   $(".ot-tools select").value = "";
+  if ($(".ot-payment")) $(".ot-payment").value = "";
   filterOpportunities();
 }
 function filterOpportunities() {
@@ -1028,21 +1225,30 @@ function filterOpportunities() {
     .filter((g) => g.length);
   let count = 0;
   const list = all();
-  document.querySelectorAll("[data-opp]").forEach((el) => {
+  const cards = document.querySelectorAll("[data-opp]");
+  cards.forEach((el) => {
     const o = list[+el.dataset.opp],
       tags = o.tags || [];
+    const paid = isPaidOffer(o);
     const terms = portalLanguage.search([
       o.t,
       o.org,
       o.type,
       o.info,
       o.pay,
+      paymentLabel(o),
+      phaseLabel(o.phase),
+      o.ownerName,
+      o.ownerEmail,
+      o.contact,
       ...tags.flatMap((id) => [facetLabel(id), facets[id[0]][2][id[1]]]),
     ]
       .join(" "));
     el.hidden = !!(
       (filter && o.type !== filter) ||
-      (onlyAvailable && o.closed) ||
+      (paymentFilter === "paid" && !paid) ||
+      (paymentFilter === "unpaid" && paid) ||
+      (onlyAvailable && !canAcceptApps(o)) ||
       !groups.every((group) => group.some((id) => tags.includes(id))) ||
       !words.every((w) => terms.includes(w))
     );
@@ -1058,8 +1264,16 @@ function filterOpportunities() {
     );
   document.querySelectorAll(".ot-tags[data-limit]").forEach(row=>foldTagRow(row,!!row.querySelector('[aria-expanded="true"]')));
   $(".ot-available").checked = onlyAvailable;
+  if ($(".ot-payment")) $(".ot-payment").value = paymentFilter;
   $(".ot-picked").innerHTML =
     [...selectedTags].map((id) => facetButton(id, true)).join("") +
+    (paymentFilter
+      ? btn(
+          "paymentFilter='';persistTags();filterOpportunities()",
+          (paymentFilter === "paid" ? "Оплачувана" : "Неоплачувана") + " ×",
+          "ot-chip ot0",
+        )
+      : "") +
     (onlyAvailable
       ? btn(
           "onlyAvailable=false;persistTags();filterOpportunities()",
@@ -1071,11 +1285,15 @@ function filterOpportunities() {
   $(".ot-reset").hidden = !(
     filter ||
     offerFilter ||
+    paymentFilter ||
     onlyAvailable ||
     selectedTags.size
   );
-  $(".ot-num").textContent = selectedTags.size + Number(onlyAvailable) || "";
-  $("#none-found").hidden = !!count;
+  $(".ot-num").textContent =
+    selectedTags.size + Number(onlyAvailable) + Number(!!paymentFilter) || "";
+  if ($("#none-found")) {
+    $("#none-found").hidden = !cards.length || !!count;
+  }
 }
 // Wire illustrations share one animated layer per card.
 // Patterns have no subject matter. Only the palette follows the category.
@@ -1330,46 +1548,210 @@ async function readBanner(input) {
     }
   }
 }
+function syncPhaseControl(form) {
+  const phase = form.elements.phase?.value || "start";
+  const box = form.elements.acceptsApplications;
+  if (!box) return;
+  const allowed = phase === "start" || phase === "active";
+  box.disabled = !allowed;
+  if (!allowed) box.checked = false;
+}
+function syncPaymentControl(form) {
+  const type = form.elements.paymentType?.value || "unpaid";
+  const wrap = form.querySelector(".pay-details-wrap");
+  if (wrap) wrap.hidden = type !== "paid";
+}
 function commitBanner(form) {
   const el = form.elements,
     style = artSelection(form);
   if (form.loading || (style.surface === "photo" && !style.photo)) return;
   const i = Number(form.dataset.edit);
+  const bannerOnly = form.dataset.bannerOnly === "1";
+  const errEl = form.querySelector(".banner-error");
+  if (errEl) errEl.textContent = "";
   const before = data.own;
-  data.own =
-    i < 0
-      ? [
-          ...before,
-          {
-            ...style,
-            t: el.head.value.trim(),
-            org: el.org.value.trim(),
-            type: el.kind.value,
-            info: el.info.value.trim(),
-            tags: new FormData(form)
-              .getAll("tags")
-              .filter((id) => facetIds.includes(id)),
-            pay: el.pay.value,
-            status: "На розгляді",
-          },
-        ]
-      : before.map((o, n) =>
-          n === i ? { ...o, ...style, status: "На розгляді", reason: "" } : o,
-        );
-  if (!save()) {
-    try {
-      localStorage.getItem("universe-canvas-1");
-    } catch {
-      go(3, 3);
-      toast("Оголошення доступне лише до перезавантаження");
+  const stamp = nowStamp();
+  if (bannerOnly) {
+    const existing = before[i];
+    if (!existing || existing.status === "Відхилено" || existing.status === "На розгляді") return;
+    if (existing.status === "Опубліковано" && !form.dataset.confirmed) {
+      form.dataset.confirmed = "1";
+      if (errEl)
+        errEl.textContent =
+          "Увага: зміна оформлення опублікованої можливості надішле її на повторну модерацію і тимчасово прибере з каталогу. Натисніть «Зберегти банер» ще раз для підтвердження.";
       return;
     }
-    data.own = before;
-    form.querySelector(".banner-error").textContent =
-      "Не вдалося зберегти. Перевірте доступ до сховища або виберіть менше зображення.";
+    const nextStatus = existing.status === "Опубліковано" ? "На розгляді" : existing.status;
+    data.own = before.map((o, n) =>
+      n === i
+        ? {
+            ...o,
+            ...style,
+            status: nextStatus,
+            editedAfterChanges: existing.status === "Потребує правок" ? true : o.editedAfterChanges,
+            updatedAt: stamp,
+          }
+        : o,
+    );
+    if (!save()) {
+      data.own = before;
+      if (errEl) errEl.textContent = "Не вдалося зберегти. Перевірте доступ до сховища.";
+      return;
+    }
+    if (nextStatus === "На розгляді") {
+      pushNotification("Можливість на повторній модерації", existing.t, publicOffers.length + i);
+    }
+    closeBox();
+    render();
+    toast(nextStatus === "На розгляді" ? "Надіслано на повторну модерацію" : "Оформлення збережено");
     return;
   }
-  go(3, 3);
+  const head = el.head.value.trim();
+  const org = (el.org?.value || "").trim() || currentUser.name;
+  const info = el.info.value.trim();
+  const phase = el.phase?.value || "start";
+  const acceptsApplications = (phase === "start" || phase === "active") && !!el.acceptsApplications?.checked;
+  const paymentType = el.paymentType?.value || "unpaid";
+  const pay = paymentType === "paid" ? (el.pay?.value || "").trim() : "";
+  const rawContact = (el.contact?.value || "").trim();
+  const tags = new FormData(form)
+    .getAll("tags")
+    .filter((id) => facetIds.includes(id));
+  const missing = [];
+  if (!head) missing.push("Назва");
+  if (!info) missing.push("Опис");
+  if (!tags.length) missing.push("Теги можливості");
+  if (missing.length) {
+    const msg = "Заповніть обов’язкові поля: " + missing.join(", ");
+    if (errEl) errEl.textContent = msg;
+    toast(msg);
+    return;
+  }
+  if (!isValidContact(rawContact)) {
+    const msg = "Невірний формат контактних даних (введіть @telegram, +380... або email)";
+    if (errEl) errEl.textContent = msg;
+    toast(msg);
+    return;
+  }
+  const contact = rawContact || currentUser.email;
+  if (i < 0) {
+    data.own = [
+      ...before,
+      {
+        ...style,
+        t: head,
+        org,
+        type: el.kind.value,
+        info,
+        tags,
+        phase,
+        acceptsApplications,
+        closed: !acceptsApplications,
+        paymentType,
+        pay,
+        contact,
+        ownerName: currentUser.name,
+        ownerEmail: currentUser.email,
+        createdAt: stamp,
+        updatedAt: stamp,
+        status: "Чернетка",
+        reason: "",
+        hidden: false,
+        editedAfterChanges: false,
+        applicants: [],
+      },
+    ];
+    if (!save()) {
+      try {
+        localStorage.getItem("universe-canvas-1");
+      } catch {
+        go(3, 3);
+        toast("Оголошення доступне лише до перезавантаження");
+        return;
+      }
+      data.own = before;
+      if (errEl)
+        errEl.textContent =
+          "Не вдалося зберегти. Перевірте доступ до сховища або виберіть менше зображення.";
+      return;
+    }
+    go(3, 3);
+    toast("Чернетку створено");
+    return;
+  }
+  const existing = before[i];
+  if (!existing || !["Чернетка", "Потребує правок", "Опубліковано"].includes(existing.status)) return;
+  const contentChanged =
+    existing.t !== head ||
+    existing.org !== org ||
+    existing.type !== el.kind.value ||
+    existing.info !== info ||
+    existing.contact !== contact ||
+    existing.paymentType !== paymentType ||
+    (existing.pay || "") !== pay;
+  const metaChanged =
+    existing.phase !== phase ||
+    !!existing.acceptsApplications !== acceptsApplications ||
+    (existing.tags || []).slice().sort().join() !== tags.slice().sort().join();
+  if (existing.status === "Опубліковано" && contentChanged && !form.dataset.confirmed) {
+    form.dataset.confirmed = "1";
+    if (errEl)
+      errEl.textContent =
+        "Увага: редагування опублікованої можливості надішле її на повторну модерацію. Вона буде тимчасово недоступна для перегляду й редагування. Натисніть «Зберегти зміни» ще раз для підтвердження.";
+    return;
+  }
+  const nextStatus =
+    existing.status === "Опубліковано" && contentChanged
+      ? "На розгляді"
+      : existing.status;
+  const oppIndex = publicOffers.length + i;
+  data.own = before.map((o, n) =>
+    n === i
+      ? {
+          ...o,
+          ...style,
+          t: head,
+          org,
+          type: el.kind.value,
+          info,
+          tags,
+          phase,
+          acceptsApplications,
+          closed: !acceptsApplications,
+          paymentType,
+          pay,
+          contact,
+          updatedAt: stamp,
+          status: nextStatus,
+          submittedAt: nextStatus === "На розгляді" ? stamp : o.submittedAt,
+          editedAfterChanges:
+            existing.status === "Потребує правок" && (contentChanged || metaChanged)
+              ? true
+              : o.editedAfterChanges,
+        }
+      : o,
+  );
+  if (!save()) {
+    data.own = before;
+    if (errEl) errEl.textContent = "Не вдалося зберегти зміни.";
+    return;
+  }
+  if (nextStatus === "На розгляді" && existing.status === "Опубліковано") {
+    pushNotification("Можливість надіслано на повторну модерацію", head, oppIndex);
+  } else if (
+    nextStatus === "Опубліковано" &&
+    data.fav.includes(oppIndex) &&
+    (existing.phase !== phase || !!existing.acceptsApplications !== acceptsApplications)
+  ) {
+    pushNotification("Оновлено обрану можливість", head, oppIndex);
+  }
+  closeBox();
+  render();
+  toast(
+    nextStatus === "На розгляді"
+      ? "Зміни збережено · надіслано на повторну модерацію"
+      : "Зміни збережено",
+  );
 }
 function bannerFields() {
   return `<div class="banner-fields"><div class="weave-preview"></div>
@@ -1439,11 +1821,98 @@ function setupBanner(i = -1) {
 function editBanner(i) {
   modal(
     "Банер можливості",
-    `<form class="stack" onsubmit="event.preventDefault();commitBanner(this)"><input type="hidden" name="head"><input type="hidden" name="kind">${bannerFields()}<small>Зміни буде передано на повторну модерацію.</small><small role="alert" class="banner-error"></small><button class="primary banner-save">Зберегти банер</button></form>`,
+    `<form class="stack" data-banner-only="1" onsubmit="event.preventDefault();commitBanner(this)"><input type="hidden" name="head"><input type="hidden" name="kind">${bannerFields()}<small>Зміна оформлення опублікованої можливості передається на повторну модерацію.</small><small role="alert" class="banner-error"></small><button class="primary banner-save">Зберегти банер</button></form>`,
   );
   setupBanner(i - publicOffers.length);
 }
+function opportunityFormHtml(o) {
+  const phase = o?.phase || "start";
+  const paymentType = o?.paymentType || (o && isPaidOffer(o) ? "paid" : "unpaid");
+  const accepts = o ? !!o.acceptsApplications : false;
+  const canRecruit = phase === "start" || phase === "active";
+  return `<form class="stack" novalidate data-seed="${o?.artSeed ?? Math.floor(Math.random() * 4294967296)}" onsubmit="event.preventDefault();commitBanner(this)">
+  <label>Назва можливості<input oninput="this.form.querySelector('.weave-preview h3').textContent=this.value.trim()||'Назва можливості'" required name="head" maxlength="80" value="${esc(o?.t || "")}"></label>
+  <label>Організація<input name="org" maxlength="60" placeholder="${esc(currentUser.name)}" value="${esc(o?.org || "")}"></label>
+  <label>Категорія<select name="kind" onchange="previewCover(this.form)">${["Стажування","Обмін","Волонтерство","Вакансія","Практика","Конкурс"].map(k=>`<option${o?.type===k?" selected":""}>${k}</option>`).join("")}</select></label>
+  <label>Опис, завдання та вимоги<textarea name="info" required maxlength="1600">${esc(o?.info || "")}</textarea></label>
+  <label>Фаза проєкту<select name="phase" onchange="syncPhaseControl(this.form)">${oppPhases.map(([k,l])=>`<option value="${k}"${phase===k?" selected":""}>${l}</option>`).join("")}</select></label>
+  <label class="tile-check"><input type="checkbox" name="acceptsApplications" ${accepts&&canRecruit?"checked ":""}${canRecruit?"":"disabled"}>Набір відкрито (приймаються заявки)</label>
+  <label>Тип винагороди<select name="paymentType" onchange="syncPaymentControl(this.form)"><option value="unpaid"${paymentType==="unpaid"?" selected":""}>Неоплачувана</option><option value="paid"${paymentType==="paid"?" selected":""}>Оплачувана</option></select></label>
+  <label class="pay-details-wrap"${paymentType==="paid"?"":" hidden"}>Деталі винагороди<input name="pay" maxlength="60" placeholder="Наприклад, 12 000 ₴ / міс." value="${esc(o?.pay || "")}"></label>
+  <label>Контактні дані організатора<input name="contact" maxlength="80" placeholder="${esc(currentUser.email)}" value="${esc(o?.contact || "")}"><small>Якщо залишити порожнім, буде використано ${esc(currentUser.email)}</small></label>
+  <details class="ot-publish" open><summary>Теги можливості · обов’язково</summary><div class="ot-fields">${facetFields(true)}</div></details>
+  <details class="ot-publish opt-cover"><summary>Додаткове оформлення</summary>${bannerFields()}</details>
+  <small>${o ? (o.status === "Опубліковано" ? "Зміна лише тегів, фази або набору зберігає статус «Опубліковано»." : "Після збереження змін ви зможете надіслати можливість на модерацію.") : "Можливість буде збережено як чернетку. Потім її можна надіслати на модерацію."}</small>
+  <small role="alert" class="banner-error"></small>
+  <button class="primary banner-save">${o ? "Зберегти зміни" : "Створити чернетку"}</button></form>`;
+}
+function editOpportunity(i) {
+  const idx = i - publicOffers.length;
+  const o = data.own[idx];
+  if (!o || !["Чернетка", "Потребує правок", "Опубліковано"].includes(o.status)) return;
+  modal("Редагувати можливість", opportunityFormHtml(o));
+  const f = dialog.querySelector("form");
+  for (const id of o.tags || []) {
+    const cb = f.querySelector('input[name="tags"][value="' + id + '"]');
+    if (cb) cb.checked = true;
+  }
+  setupBanner(idx);
+  syncPhaseControl(f);
+  syncPaymentControl(f);
+}
+function submitForReview(i) {
+  const idx = i - publicOffers.length;
+  const o = data.own[idx];
+  if (!o) return;
+  if (o.status === "Потребує правок" && !o.editedAfterChanges) {
+    toast("Внесіть зміни перед повторним надсиланням на модерацію");
+    return;
+  }
+  if (o.status !== "Чернетка" && o.status !== "Потребує правок") return;
+  o.status = "На розгляді";
+  o.submittedAt = nowStamp();
+  o.updatedAt = o.submittedAt;
+  o.editedAfterChanges = false;
+  save();
+  pushNotification("Можливість надіслано на модерацію", o.t, i);
+  toast("Можливість надіслано на модерацію!");
+  render();
+}
+function deleteDraft(i) {
+  const idx = i - publicOffers.length;
+  const o = data.own[idx];
+  if (!o || o.status !== "Чернетка") return;
+  modal(
+    "Видалити чернетку?",
+    `<p>Чернетку «${esc(o.t)}» буде видалено без можливості відновлення.</p>` +
+      `<div class="row">${btn("confirmDeleteDraft(" + idx + ")", "Видалити", "primary")}${btn("closeBox()", "Скасувати", "pad")}</div>`,
+  );
+}
+function confirmDeleteDraft(idx) {
+  data.own.splice(idx, 1);
+  save();
+  closeBox();
+  detail = null;
+  go(3, 3);
+  toast("Чернетку видалено");
+}
+function toggleHiddenOffer(i) {
+  const o = data.own[i - publicOffers.length];
+  if (!o || o.status !== "Опубліковано") return;
+  o.hidden = !o.hidden;
+  o.updatedAt = nowStamp();
+  save();
+  render();
+  toast(o.hidden ? "Можливість приховано з каталогу" : "Можливість знову видно в каталозі");
+}
 
+function oppStatusTone(s) {
+  if (s === "Опубліковано" || s === "Прийнято") return "ot-status-ok";
+  if (s === "Потребує правок" || s === "На розгляді") return "ot-status-warn";
+  if (s === "Відхилено" || s === "Більше недоступно") return "ot-status-bad";
+  if (s === "Чернетка" || s === "Відкликано" || s === "Тимчасово недоступно") return "ot-status-draft";
+  return "";
+}
 function otCard(o, i, j) {
   const tone =
     {
@@ -1454,48 +1923,113 @@ function otCard(o, i, j) {
       Обмін: 3,
       Конкурс: 2,
     }[o.type] ?? 0;
+  const own = isOwnOffer(i);
+  const unavail = opp === 1 && !own ? oppUnavailableReason(o) : "";
+  const app = opp === 2 ? normalizeApp(data.apps[i]) : null;
   const cover = weaveCover(o);
-  const org = esc(o.org),
-    badge = opp === 2 ? "На розгляді" : o.status || o.type;
+  const org = esc(o.ownerName || o.org),
+    showStatus = opp !== 0 && (opp !== 1 || !!unavail),
+    badge =
+      opp === 2 && app
+        ? appStatuses[app.status] || "Надіслано"
+        : unavail
+          ? unavail
+          : showStatus
+            ? o.status || ""
+            : "";
+  const badgeTone = oppStatusTone(badge);
+  const recruiting = isRecruitingFlag(o);
+  const paid = isPaidOffer(o);
+  const phaseText = "Фаза: " + phaseLabel(o.phase);
+  const metaExtra =
+    opp === 2 && app
+      ? '<div class="ot-card-note"><small>Надіслано · ' +
+        esc(fmtStamp(app.sentAt)) +
+        "</small>" +
+        (app.ownerComment
+          ? '<small class="ot-card-comment">Коментар: ' + esc(app.ownerComment) + "</small>"
+          : "") +
+        (["sent", "under_review"].includes(app.status)
+          ? '<div class="ot-card-actions">' + btn("confirmWithdrawApp(" + i + ")", "Відкликати", "link") + "</div>"
+          : "") +
+        "</div>"
+      : opp === 3 && own
+        ? '<div class="ot-card-note"><small>Створено · ' +
+          esc(fmtStamp(o.createdAt)) +
+          (o.hidden ? " · Приховано" : "") +
+          "</small>" +
+          (o.reason && (o.status === "Потребує правок" || o.status === "Відхилено")
+            ? '<small class="ot-card-comment">Коментар модератора: ' + esc(o.reason) + "</small>"
+            : "") +
+          '<div class="ot-card-actions">' +
+          btn("offer(" + i + ")", "Управління", "link") +
+          btn(
+            "people(" + i + ")",
+            "Відгуки · " + (o.applicants || []).filter((a) => a.status !== "withdrawn").length,
+            "link",
+          ) +
+          "</div></div>"
+        : "";
   return (
     '<article class="panel poster-card ot-card ot' +
     tone +
+    (unavail ? " is-unavailable" : "") +
     '" data-opp="' +
     i +
     '" style="--delay:' +
     Math.min(6, j) * 40 +
     'ms">' +
-    btn("offer(" + i + ")", cover + "<p>" + esc(o.info) + "</p>", "course") +
+    btn(
+      "offer(" + i + ")",
+      cover +
+        "<p>" +
+        esc(unavail ? unavail : o.info) +
+        "</p>",
+      "course",
+    ) +
     '<div class="ot-meta">' +
-    (badge !== o.type ? "<span>" + esc(badge) + "</span>" : "") +
-    (o.closed ? "<b>Набір закрито</b>" : "") +
-    (o.pay ? "<em>" + esc(o.pay) + "</em>" : "") +
+    (!unavail ? '<em class="' + (paid ? "is-paid" : "is-unpaid") + '">' + esc(paymentLabel(o, true)) + "</em>" : "") +
+    (badge ? '<span class="ot-state ' + badgeTone + '">' + esc(badge) + "</span>" : "") +
+    (!unavail ? '<b class="ot-phase" title="Фаза проєкту">' + esc(phaseText) + "</b>" : "") +
+    (!unavail && !recruiting ? '<b class="ot-closed">Набір закрито</b>' : "") +
     "</div>" +
-    opportunityTags(o.tags) +
+    (unavail ? "" : opportunityTags(o.tags)) +
+    metaExtra +
     '<div class="ot-by"><span>' +
-    esc(o.org.trim().slice(0, 1)) +
+    esc((o.ownerName || o.org).trim().slice(0, 1)) +
     "</span><div>" +
     org +
     "<small>" +
-    (i < publicOffers.length ? "Організатор" : "Моє оголошення") +
+    (own ? "Моє оголошення" : "Організатор") +
     "</small></div>" +
-    (i < publicOffers.length ? markBtn(i, data.fav.includes(i)) : "") +
+    (!own && opp !== 4 ? markBtn(i, data.fav.includes(i)) : "") +
     "</div></article>"
   );
 }
 function catalog() {
-  const items = all()
+  const list = all();
+  const modQueueCount = list.filter(
+    (o, i) => o.status === "На розгляді" && (demoOtherMod || !isOwnOffer(i)),
+  ).length;
+  let items = list
     .map((o, i) => [o, i])
     .filter(
       ([o, i]) =>
         [
-          !o.status || o.status === "Опубліковано",
+          (!o.status || o.status === "Опубліковано") && !o.hidden,
           data.fav.includes(i),
           !!data.apps[i],
-          i >= publicOffers.length,
-          o.status === "На розгляді",
+          isOwnOffer(i),
+          o.status === "На розгляді" && (demoOtherMod || !isOwnOffer(i)),
         ][opp],
     );
+  if (opp === 3) {
+    items.sort(([a], [b]) =>
+      String(b.updatedAt || b.createdAt || "").localeCompare(
+        String(a.updatedAt || a.createdAt || ""),
+      ),
+    );
+  }
   const tools =
     '<div class="ot-tools">' +
     searchField(false) +
@@ -1518,10 +2052,20 @@ function catalog() {
     "</div>" +
     '<div class="panel ot-filters" id="op-filters" hidden><div class="ot-fields">' +
     facetFields() +
-    '</div><div class="bar wrapline"><label class="ot-option"><input type="checkbox" class="ot-available" onchange="onlyAvailable=this.checked;persistTags();filterOpportunities()">Лише відкритий набір</label><small>У межах групи достатньо одного збігу. Між групами враховуються всі умови.</small></div></div>' +
+    '</div><div class="bar wrapline"><label class="ot-option"><input type="checkbox" class="ot-available" onchange="onlyAvailable=this.checked;persistTags();filterOpportunities()">Лише відкритий набір</label><select class="ot-payment" aria-label="Тип винагороди" onchange="paymentFilter=this.value;persistTags();filterOpportunities()"><option value="">Усі типи оплати</option><option value="paid"' +
+    (paymentFilter === "paid" ? " selected" : "") +
+    '>Оплачувана</option><option value="unpaid"' +
+    (paymentFilter === "unpaid" ? " selected" : "") +
+    ">Неоплачувана</option></select><small>У межах групи достатньо одного збігу. Між групами враховуються всі умови.</small></div></div>" +
     '<div class="ot-results"><strong class="ot-total" role="status"></strong><div class="ot-picked"></div>' +
     btn("resetFacets()", "Скинути все", "link ot-reset") +
     "</div>";
+  const modSwitch =
+    opp === 4
+      ? '<div class="ot-mod-bar"><small>Власні оголошення виключено з вашої черги модерації.</small><label class="tile-check"><input type="checkbox" class="mod-demo-switch" ' +
+        (demoOtherMod ? "checked " : "") +
+        'onchange="demoOtherMod=this.checked;render()">Демо: інший модератор</label></div>'
+      : "";
   return (
     '<div class="catalog-nav">' +
     tabs(
@@ -1530,7 +2074,7 @@ function catalog() {
         "Обране · " + data.fav.length,
         "Мої заявки",
         "Мої оголошення",
-        "Модерація",
+        "Модерація" + (modQueueCount ? " · " + modQueueCount : ""),
       ],
       opp,
       "opp",
@@ -1541,12 +2085,14 @@ function catalog() {
       "link",
     ) +
     "</div>" +
-    (opp === 0 ? tools : "") +
+    (opp === 0 ? tools : modSwitch) +
     '<div class="ot-grid">' +
     items.map(([o, i], j) => otCard(o, i, j)).join("") +
     "</div>" +
     (opp === 0
-      ? '<div class="panel" id="none-found" hidden>Збігів немає. Змініть фільтри або пошуковий запит.</div>'
+      ? items.length
+        ? '<div class="panel" id="none-found" hidden>Збігів немає. Змініть фільтри або пошуковий запит.</div>'
+        : '<div class="panel" id="catalog-empty">У каталозі поки немає опублікованих можливостей.</div>'
       : items.length
         ? ""
         : '<div class="panel">' +
@@ -1555,68 +2101,210 @@ function catalog() {
             "Зберігайте цікаві можливості з каталогу.",
             "Ви ще не подали жодної заявки.",
             "Створіть перше оголошення.",
-            "Деморежим модератора · нових оголошень немає.",
+            "Нових оголошень на модерації немає.",
           ][opp] +
           "</div>")
   );
 }
 function all() {
-  return publicOffers.concat(data.own);
+  return publicOffers.concat(data.own, data.modPending || []);
 }
 function publish() {
-  modal(
-    "Нова можливість",
-    `<form class="stack" data-seed="${Math.floor(Math.random() * 4294967296)}" onsubmit="event.preventDefault();commitBanner(this)"><label>Назва<input oninput="this.form.querySelector(\'.weave-preview h3\').textContent=this.value.trim()||\'Назва можливості\'" required name="head" maxlength="80"></label><label>Організація<input required name="org" maxlength="60"></label><label>Категорія<select name="kind" onchange="previewCover(this.form)"><option>Стажування</option><option>Обмін</option><option>Волонтерство</option><option>Вакансія</option><option>Практика</option><option>Конкурс</option></select></label><label>Опис<textarea name="info" required maxlength="1600"></textarea></label><label>Винагорода<input name="pay" maxlength="40" placeholder="Наприклад, 12 000 ₴ / міс."></label><details class="ot-publish"><summary>Теги можливості · вибрати</summary><div class="ot-fields">${facetFields(true)}</div></details><details class="ot-publish opt-cover"><summary>Додаткове оформлення</summary>${bannerFields()}</details><small>Демо · перевірити оголошення можна у вкладці «Модерація».</small><small role="alert" class="banner-error"></small><button class="primary banner-save">На модерацію</button></form>`,
-  );
+  modal("Нова можливість", opportunityFormHtml(null));
+  const f = dialog.querySelector("form");
   setupBanner();
+  syncPhaseControl(f);
+  syncPaymentControl(f);
+}
+function requestChanges(i) {
+  modal(
+    "Повернути на доопрацювання",
+    `<form class="stack" onsubmit="event.preventDefault();review(${i},'changes',this.elements.reason.value)"><label>Коментар модератора (обов’язково)<textarea name="reason" required aria-label="Коментар модератора"></textarea></label><button class="primary">Повернути на доопрацювання</button></form>`,
+  );
 }
 function reject(i) {
   modal(
-    "Причина відхилення",
-    `<form class="stack" onsubmit="event.preventDefault();review(${i},false,this.elements.reason.value)"><textarea name="reason" required aria-label="Причина"></textarea><button class="primary">Відхилити</button></form>`,
+    "Відхилити можливість",
+    `<form class="stack" onsubmit="event.preventDefault();review(${i},'reject',this.elements.reason.value)"><label>Причина відхилення (обов’язково)<textarea name="reason" required aria-label="Причина"></textarea></label><small>Відхилення є остаточним: можливість не можна буде редагувати чи надіслати повторно.</small><button class="primary">Відхилити остаточно</button></form>`,
   );
 }
-function review(i, yes, reason = "") {
-  Object.assign(data.own[i - publicOffers.length], {
-    status: yes ? "Опубліковано" : "Відхилено",
-    reason,
-  });
+function review(i, decision, reason = "") {
+  const o = all()[i];
+  if (!o || o.status !== "На розгляді") return;
+  if (isOwnOffer(i) && !demoOtherMod) {
+    toast("Модератор не може модерувати власне оголошення");
+    return;
+  }
+  const mode = decision === true ? "approve" : decision === false ? "reject" : decision;
+  if ((mode === "changes" || mode === "reject") && !reason.trim()) {
+    toast("Вкажіть коментар модератора");
+    return;
+  }
+  if (mode === "approve") {
+    Object.assign(o, {
+      status: "Опубліковано",
+      reason: "",
+      updatedAt: nowStamp(),
+    });
+    if (isOwnOffer(i) && (!o.applicants || !o.applicants.length)) {
+      o.applicants = [
+        {
+          id: nextUID(),
+          name: "Олена Бондар",
+          email: "o.bondar@student.karazin.ua",
+          contact: "@olena_bondar",
+          brief: "Студентка 3 курсу, КС-32. Працюю з React та Figma.",
+          motivation: "Маю досвід командної розробки та хочу долучитися до проєкту.",
+          sentAt: "2026-12-14",
+          status: "sent",
+          ownerComment: "",
+        },
+      ];
+    }
+    pushNotification("Можливість схвалено та опубліковано", o.t, i);
+  } else if (mode === "changes") {
+    Object.assign(o, {
+      status: "Потребує правок",
+      reason: reason.trim(),
+      editedAfterChanges: false,
+      updatedAt: nowStamp(),
+    });
+    pushNotification("Потребує правок: " + reason.trim(), o.t, i);
+  } else {
+    Object.assign(o, {
+      status: "Відхилено",
+      reason: reason.trim(),
+      updatedAt: nowStamp(),
+    });
+    pushNotification("Можливість відхилено: " + reason.trim(), o.t, i);
+  }
   save();
+  closeBox();
   go(3, 4);
-  toast(yes ? "Опубліковано в демокаталозі" : "Відхилено");
+  toast(
+    mode === "approve"
+      ? "Опубліковано в каталозі"
+      : mode === "changes"
+        ? "Повернуто на доопрацювання"
+        : "Можливість відхилено",
+  );
+}
+function confirmWithdrawApp(i) {
+  const o = all()[i];
+  const app = normalizeApp(data.apps[i]);
+  if (!app || !["sent", "under_review"].includes(app.status)) return;
+  modal(
+    "Відкликати заявку?",
+    `<p>Ви впевнені, що хочете відкликати заявку на «${esc(o?.t || "")}»?</p>` +
+      `<small>Відкликати заявку на одну можливість можна не більше 3 разів (використано: ${app.withdrawCount || 0} з 3).</small>` +
+      `<div class="row">${btn("withdrawApp(" + i + ")", "Відкликати заявку", "primary")}${btn("closeBox()", "Скасувати", "pad")}</div>`,
+  );
+}
+function withdrawApp(i) {
+  const app = normalizeApp(data.apps[i]);
+  if (!app || !["sent", "under_review"].includes(app.status)) return;
+  if ((app.withdrawCount || 0) >= 3) {
+    toast("Досягнуто ліміту відкликань (3 рази)");
+    closeBox();
+    return;
+  }
+  app.status = "withdrawn";
+  app.withdrawCount = (app.withdrawCount || 0) + 1;
+  data.apps[i] = app;
+  save();
+  closeBox();
+  render();
+  toast("Заявку відкликано");
 }
 function people(i) {
-  let o = data.own[i - publicOffers.length];
+  if (!isOwnOffer(i)) return;
+  const o = data.own[i - publicOffers.length];
+  const list = (o.applicants || [])
+    .map((a, idx) => ({ a, idx }))
+    .filter(({ a }) => a.status !== "withdrawn")
+    .sort((x, y) => String(x.a.sentAt || "").localeCompare(String(y.a.sentAt || "")));
   modal(
-    "Кандидати",
-    o.status === "Опубліковано"
-      ? "<h3>Олена Бондар · КС-32</h3><p>Демо · маю досвід роботи в команді та хочу долучитися.</p>" +
-          (o.result ||
-            btn("decide(" + i + ",true)", "Прийняти", "primary") +
-              btn("decide(" + i + ",false)", "Відхилити", "pad"))
-      : "Заявок ще немає",
+    "Кандидати · " + list.length,
+    list.length
+      ? list
+          .map(
+            ({ a, idx }) =>
+              `<div class="ot-applicant">` +
+              `<div class="bar wrapline"><h3>${esc(a.name)}</h3><span class="tag ${a.status === "accepted" ? "good" : a.status === "rejected" ? "urgent" : ""}">${esc(appStatuses[a.status] || "Надіслано")}</span></div>` +
+              `<small>${esc(a.email)} · Контакт: ${esc(a.contact)} · ${esc(fmtStamp(a.sentAt))}</small>` +
+              (a.brief ? `<p><b>Про кандидата:</b> ${esc(a.brief)}</p>` : "") +
+              `<p><b>Мотивація:</b> ${esc(a.motivation)}</p>` +
+              (a.ownerComment ? `<div class="ot-callout"><small>Ваш коментар</small>${esc(a.ownerComment)}</div>` : "") +
+              `<label>Коментар кандидату (необов’язково)<input id="app-comment-${idx}" value="${esc(a.ownerComment || "")}" placeholder="Додайте коментар або контакти"></label>` +
+              `<div class="row">` +
+              btn(`decide(${i},${idx},'under_review')`, "На розгляді", a.status === "under_review" ? "primary" : "pad") +
+              btn(`decide(${i},${idx},'accepted')`, "Прийняти", a.status === "accepted" ? "primary" : "pad") +
+              btn(`decide(${i},${idx},'rejected')`, "Відхилити", a.status === "rejected" ? "primary" : "pad") +
+              `</div></div>`,
+          )
+          .join("")
+      : "<p>Заявок ще немає.</p>",
   );
 }
-function decide(i, y) {
-  data.own[i - publicOffers.length].result = y ? "Прийнято" : "Відхилено";
+function decide(i, appIdx, status) {
+  const o = data.own[i - publicOffers.length];
+  const a = o?.applicants?.[appIdx];
+  if (!a || a.status === "withdrawn") return;
+  const commentEl = $("#app-comment-" + appIdx);
+  const comment = commentEl ? commentEl.value.trim() : a.ownerComment || "";
+  a.status = status;
+  a.ownerComment = comment;
   save();
+  pushNotification(
+    `Статус заявки (${a.name}): ${appStatuses[status]}` + (comment ? " · " + comment : ""),
+    o.t,
+    i,
+  );
+  toast("Статус кандидата оновлено: " + appStatuses[status]);
   people(i);
 }
-function notifications() {
+function openNotification(id, oppId) {
+  const n = (data.notifications || []).find((x) => x.id === id);
+  if (n) n.read = true;
+  save();
+  closeBox();
+  if (oppId != null && all()[oppId]) offer(oppId);
+  else render();
+}
+function markAllNotificationsRead() {
   data.read = true;
+  for (const n of data.notifications || []) n.read = true;
   save();
   render();
+  notifications();
+}
+function notifications() {
+  const list = data.notifications || [];
+  const dynamicHtml = list
+    .map((n) =>
+      line(
+        `openNotification('${n.id}',${n.oppId ?? "null"})`,
+        tile(n.read ? 3 : 0, "compass"),
+        (n.read ? "" : '<i class="ot-unread-dot" aria-hidden="true"></i>') + esc(n.text),
+        esc(n.sub) + " · " + esc(n.createdAt || ""),
+      ),
+    )
+    .join("");
   modal(
     "Сповіщення",
-    "<div>" +
+    (hasUnreadNotifications()
+      ? '<div class="ot-notif-bar">' + btn("markAllNotificationsRead()", "Позначити всі як прочитані", "link") + "</div>"
+      : "") +
+      "<div>" +
+      dynamicHtml +
       line(
-        "gradeInfo(1)",
+        "data.read=true;save();gradeInfo(1)",
         tile(1, "star"),
         "Нова оцінка · 20 / 20",
         courses[1],
       ) +
       taskRow(0) +
-      line("offer(0)", tile(2, "cap"), "Відкрито набір", offers[0].t) +
+      line("data.read=true;save();offer(0)", tile(2, "cap"), "Відкрито набір", offers[0].t) +
       "</div>",
   );
 }
@@ -1717,7 +2405,7 @@ function render() {
     btn(
       "notifications()",
       I("bell"),
-      "round " + (data.read ? "" : "dot"),
+      "round " + (hasUnreadNotifications() ? "dot" : ""),
       "Сповіщення",
     ) +
     btn(
