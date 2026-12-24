@@ -3331,20 +3331,6 @@ function OpportunityPage({ i }) {
               ))}
             </div>
             <p className="break">{o.info}</p>
-            <div className="ot-info-strip">
-              <span>
-                Власник: <b>{o.ownerName || o.org}</b>
-              </span>
-              <span>
-                Контакт: <b>{o.contact || o.ownerEmail || currentUser.email}</b>
-              </span>
-              <span>
-                Створено: <b>{fmtStamp(o.createdAt)}</b>
-              </span>
-              <span>
-                Оновлено: <b>{fmtStamp(o.updatedAt)}</b>
-              </span>
-            </div>
             {info && (
               <>
                 <div className="program-facts">
@@ -3642,6 +3628,34 @@ function OpportunityPage({ i }) {
                 )}
               </>
             )}
+          </section>
+          <section className="panel stack ot-info-panel">
+            <h3>Організатор і деталі</h3>
+            <div className="ot-owner-card">
+              <span className="ot-owner-avatar" aria-hidden="true">
+                {(o.ownerName || o.org).trim().slice(0, 1)}
+              </span>
+              <div className="ot-owner-copy">
+                <b>{o.ownerName || o.org}</b>
+                <small>{o.contact || o.ownerEmail || currentUser.email}</small>
+              </div>
+            </div>
+            <div className="ot-date-grid">
+              <div>
+                <span>
+                  <Icon k="cal" size={14} />
+                  <span>Створено</span>
+                </span>
+                <b>{fmtStamp(o.createdAt)}</b>
+              </div>
+              <div>
+                <span>
+                  <Icon k="clock" size={14} />
+                  <span>Оновлено</span>
+                </span>
+                <b>{fmtStamp(o.updatedAt)}</b>
+              </div>
+            </div>
           </section>
         </aside>
       </div>

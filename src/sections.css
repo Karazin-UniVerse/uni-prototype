@@ -235,14 +235,32 @@
  .ot-meta span.ot-status-bad {--tone:#d94865}
  .dark .ot-meta span.ot-status-bad {--tone:#ff8da1}
  .ot-meta span.ot-status-draft {--tone:var(--sub)}
- .ot-info-strip {
-  display:flex;flex-wrap:wrap;gap:8px 18px;padding:12px 14px;
+ .ot-info-panel h3 {margin:0;font-size:15px}
+ .ot-owner-card {
+  display:flex;align-items:center;gap:12px;padding:12px;
   border-radius:var(--control-corner,12px);
   background:color-mix(in srgb,var(--ink) 4%,var(--paper));
-  border:1px solid var(--line);font-size:13px;line-height:1.45;color:var(--sub)
+  border:1px solid var(--line)
  }
- .ot-info-strip span {display:inline-flex;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere}
- .ot-info-strip b {font-weight:600;color:var(--ink)}
+ .ot-owner-avatar {
+  width:38px;height:38px;border-radius:50%;flex:none;
+  display:grid;place-items:center;font-size:15px;font-weight:700;
+  background:var(--soft);color:var(--a)
+ }
+ .ot-owner-copy {display:grid;gap:2px;min-width:0}
+ .ot-owner-copy b {font-size:14px;font-weight:650;color:var(--ink);overflow-wrap:anywhere}
+ .ot-owner-copy small {font-size:12.5px;color:var(--sub);overflow-wrap:anywhere;margin:0}
+ .ot-date-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .ot-date-grid > div {
+  display:grid;gap:4px;padding:10px 12px;border-radius:var(--control-corner,12px);
+  background:color-mix(in srgb,var(--ink) 4%,var(--paper));
+  border:1px solid var(--line)
+ }
+ .ot-date-grid span {
+  display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--sub)
+ }
+ .ot-date-grid svg {flex:none;opacity:.8}
+ .ot-date-grid b {font-size:13px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
  .ot-callout {
   padding:12px 14px;border-radius:var(--control-corner,12px);
   background:var(--soft);border:1px solid color-mix(in srgb,var(--a) 24%,var(--line));
