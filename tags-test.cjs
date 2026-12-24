@@ -124,6 +124,7 @@ function stored() {
   await click('[data-opp="7"] .ot-chip');
   assert.equal(shown().length, 2);
   await click(".ot-reset");
+  await click(".tabs button:nth-child(4)");
   await click(".page .primary");
   assert.ok($(".weave-preview .ribbon-art"));
   await change("dialog select[name=pattern]", "4");

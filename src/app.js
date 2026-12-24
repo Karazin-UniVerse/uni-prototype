@@ -2432,7 +2432,7 @@ function render() {
                 )
             : page === 2 ? '<section id="productivity" aria-label="Продуктивність"></section>'
             : '<div class="page"><div class="bar wrapline">' + sectionHeading() +
-              (page === 3
+              (page === 3 && opp === 3
                 ? btn("publish()", "＋ Створити", "primary")
                   : "") +
               "</div>" +
